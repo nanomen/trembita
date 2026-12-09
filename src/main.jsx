@@ -472,7 +472,15 @@ function App() {
           </nav>
           <div className="header-right">
             <button
-              className="mobile-guide"
+              className="mobile-nav"
+              onClick={() => headerNav("map")}
+              aria-label="Карта района"
+              title="Карта района"
+            >
+              <Icon name="map" size={18} />
+            </button>
+            <button
+              className="mobile-nav"
               onClick={() => headerNav("guide")}
               aria-label="Управление"
               title="Управление"

@@ -1212,7 +1212,7 @@ dialog h2,
   }
 }
 
-.mobile-guide {
+.mobile-nav {
   display: none;
 }
 .game-footer .mini-map {
@@ -1231,7 +1231,8 @@ dialog h2,
   border-radius: 3px;
 }
 @media (max-width: 710px) {
-  .mobile-guide {
+  .mobile-nav {
+    min-width: 28px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1246,8 +1247,14 @@ dialog h2,
     width: 65px;
   }
 }
-@media (max-width: 390px) {
-  .mobile-guide span {
+@media (max-width: 450px) {
+  .header-inner {
+    gap: 6px;
+  }
+  .header-right {
+    gap: 5px;
+  }
+  .mobile-nav span {
     display: none;
   }
 }
