@@ -144,7 +144,7 @@ function Landing({ start, duo, games }) {
         <div className="cover-shade" />
         <div className="cover-body">
           <h1>
-            ЛЕХИ
+            <span className="title-lekhi">ЛЕХИ</span>
             <br />
             <em>НА РАЙОНЕ</em>
             <small>или полная трембита</small>
@@ -449,7 +449,7 @@ function App() {
             }}
           >
             <img src="./assets/pick.svg" alt="" />
-            ЛЕХИ <i>/</i> НА РАЙОНЕ
+            <span className="title-lekhi">ЛЕХИ</span> <i>/</i> НА РАЙОНЕ
           </button>
           <nav>
             <button
