@@ -116,3 +116,85 @@ test("Винильщик предупреждает о броске, пласт�
     assert.equal(target.hp, mode === "hit" ? 92 : 100);
   }
 });
+
+test("Стычки идут одиночно или парами, рыбы попадаются у воды", () => {
+  LEVELS.forEach((level, index) => {
+    let previous = 0;
+    for (const { x, foes } of level.waves) {
+      assert.ok(x - previous <= 410 && x > previous);
+      assert.ok(foes.length <= 2);
+      if (foes.includes("fish"))
+        assert.ok(index === 1 || (index === 2 && x >= 3180 && x < 4350));
+      previous = x;
+    }
+    assert.equal(
+      level.waves.some((w) => w.foes.includes("fish")),
+      index > 0,
+    );
+  });
+});
+
+test("Рыба предупреждает, прыгает, один раз кусает и уходит под воду", () => {
+  const base = newGame(1);
+  const hero = addPlayer(base, "one", "ch");
+  base.wave = LEVELS[1].waves.findIndex(
+    (w) => w.foes.length === 1 && w.foes[0] === "fish",
+  );
+  hero.x = LEVELS[1].waves[base.wave].x;
+  tick(base, new Map(), dt);
+  const fish = base.enemies[0];
+  assert.ok(fish.fishTime < 0 && fish.y < 200 && fish.z === 0);
+  for (let n = 0; n < 29; n++) tick(base, new Map(), dt);
+  assert.ok(fish.z > 0 && fish.y > fish.waterY && fish.y < hero.y);
+  for (const mode of ["stay", "evade", "attack"]) {
+    const s = structuredClone(base),
+      p = s.players[0],
+      keys = new Map();
+    if (mode === "evade") p.y = 265;
+    if (mode === "attack") {
+      p.x -= 28;
+      keys.set(p.id, { hit: true });
+    }
+    for (let n = 0; n < 100; n++) tick(s, keys, dt);
+    assert.equal(s.enemies.length, 0);
+    assert.equal(s.locked, false);
+    assert.equal(s.kills, mode === "attack" ? 1 : 0);
+    assert.equal(p.hp, mode === "stay" ? 92 : 100);
+  }
+});
+
+test("Медпункт нужен только раненому, расходуется один раз и возвращается при повторе", () => {
+  for (let level = 0; level < LEVELS.length; level++) {
+    const s = newGame(level),
+      p = addPlayer(s, "one", "ch"),
+      station = s.health[0];
+    s.wave = LEVELS[level].waves.findIndex((w) => w.x > station.x);
+    assert.equal(s.health.length, 3);
+    Object.assign(p, { x: station.x, y: station.y });
+    tick(s, new Map(), dt);
+    assert.ok(!station.used);
+    p.hp = 45;
+    tick(s, new Map(), dt);
+    assert.equal(p.hp, 85);
+    assert.ok(station.used);
+    tick(s, new Map(), dt);
+    assert.equal(p.hp, 85);
+    assert.ok(!resetLevel(s, level).health[0].used);
+  }
+});
+
+test("Засада начинается в нарисованных окнах и завершается на площадке", () => {
+  const s = newGame(),
+    p = addPlayer(s, "one", "l");
+  s.wave = LEVELS[0].waves.findIndex((w) => w.windows);
+  const wave = LEVELS[0].waves[s.wave];
+  p.x = wave.x;
+  tick(s, new Map(), dt);
+  assert.deepEqual(
+    s.enemies.map((e) => e.x),
+    wave.windows,
+  );
+  assert.ok(s.enemies.every((e) => e.y === 194 && e.z === 65));
+  for (let n = 0; n < 57; n++) tick(s, new Map(), dt);
+  assert.ok(s.enemies.every((e) => !e.entrance && e.y >= 222 && e.z === 0));
+});

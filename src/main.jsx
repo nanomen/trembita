@@ -11,8 +11,7 @@ import Icon from "./Icons.jsx";
 import Game from "./Game.jsx";
 import { MapPanel } from "./Map.jsx";
 import { Voice } from "./voice.js";
-import { enable, unlock, tone } from "./sound.js";
-import { route } from "./art.js";
+import { enable, unlock, tone, playMusic, pauseMusic } from "./sound.js";
 import {
   HEROES,
   LEVELS,
@@ -68,7 +67,7 @@ function Guide() {
       <h2>Управление</h2>
       <div className="guide">
         {[
-          ["W A S D / ↑ ← ↓ →", "Движение по улице и в глубину сцены"],
+          ["← ↑ ↓ →", "Движение по улице и в глубину сцены"],
           ["Z / J", "Удар гитарой"],
           [
             "X / K",
@@ -76,10 +75,9 @@ function Guide() {
           ],
           ["Пробел", "Прыжок через ограждения и звуковые волны"],
           [
-            "E",
-            "Подключить гитару рядом с комбиком босса или отсоединить кабель",
+            "C",
+            "У комбика нажми C для подключения и первой волны. Удерживай для серии. Кабель снимается, когда отойдёшь.",
           ],
-          ["C", "Выпускать звуковые волны через подключённый комбик"],
           ["Esc", "Пауза и продолжение"],
         ].map(([k, v]) => (
           <div key={k}>
@@ -96,35 +94,13 @@ function Guide() {
     </>
   );
 }
-function ControlsStrip({ onHelp }) {
-  return (
-    <div className="control-strip">
-      <button className="controls-link" onClick={onHelp}>
-        <Icon name="key" size={16} />
-        <span>Управление</span>
-      </button>
-      <span>
-        <kbd>WASD</kbd> движение
-      </span>
-      <span>
-        <kbd>Z</kbd> удар
-      </span>
-      <span>
-        <kbd>X</kbd> суперудар
-      </span>
-      <span>
-        <kbd>Пробел</kbd> прыжок
-      </span>
-    </div>
-  );
-}
-function Cards({ open }) {
+function Cards({ open, select }) {
   return (
     <section className="route-section">
       <div className="section-title">
         <div>
           <span className="section-rule" />
-          <h2>Маршрут игры</h2>
+          <h2>Выбор уровня</h2>
         </div>
         <button onClick={() => open(0)}>
           Карта района <Icon name="arrow" size={16} />
@@ -135,7 +111,8 @@ function Cards({ open }) {
           <button
             className={"route-card card-" + i}
             key={l.asset}
-            onClick={() => open(i)}
+            aria-label={"Играть · " + l.title}
+            onClick={() => select(i)}
           >
             <div
               className="thumb"
@@ -155,7 +132,7 @@ function Cards({ open }) {
     </section>
   );
 }
-function Landing({ start, duo, map, games, help }) {
+function Landing({ start, duo, map, games }) {
   return (
     <>
       <section className="cover">
@@ -165,10 +142,6 @@ function Landing({ start, duo, map, games, help }) {
         />
         <div className="cover-shade" />
         <div className="cover-body">
-          <div className="genre">
-            <i /> АРКАДНЫЙ БИТЭМАП <span>/</span>{" "}
-            {__SOLO_ONLY__ ? "1 ИГРОК" : "1–2 ИГРОКА"}
-          </div>
           <h1>
             ЛЕХИ
             <br />
@@ -180,7 +153,7 @@ function Landing({ start, duo, map, games, help }) {
             выходят на улицу вернуть району звук.
           </p>
           <div className="actions">
-            <button className="primary" onClick={start}>
+            <button className="primary" onClick={() => start(0)}>
               <Icon name="play" size={16} />
               Начать игру
             </button>
@@ -192,21 +165,17 @@ function Landing({ start, duo, map, games, help }) {
             )}
           </div>
         </div>
-        <div className="cover-location">
-          <Icon name="pin" size={14} /> МОСКВА, МАРЬИНО
-        </div>
       </section>
-      <ControlsStrip onHelp={help} />
-      <Cards open={map} />
+      <Cards open={map} select={start} />
     </>
   );
 }
-function CharacterSelect({ hero, setHero, start, duo }) {
+function CharacterSelect({ hero, setHero, start, duo, level }) {
   return (
     <>
       <span className="eyebrow">
         <Icon name="guitar" size={15} />{" "}
-        {duo ? "НОВАЯ ПАРТИЯ ДЛЯ ДВОИХ" : "ПЕРЕД ВЫХОДОМ"}
+        {duo ? "Партия для двоих" : LEVELS[level].title}
       </span>
       <h2>Выбери гитариста</h2>
       <div className="heroes">
@@ -248,6 +217,7 @@ function CharacterSelect({ hero, setHero, start, duo }) {
 function App() {
   const [panel, setPanel] = useState(null),
     [mapStage, setMapStage] = useState(0),
+    [startLevel, setStartLevel] = useState(0),
     [hero, setHero] = useState("ch");
   const [net, setNet] = useState("connecting"),
     [games, setGames] = useState([]),
@@ -262,6 +232,38 @@ function App() {
       return true;
     }
   });
+  const [music, setMusic] = useState(() => {
+    try {
+      return (
+        (localStorage.getItem("lekhi-music") ??
+          localStorage.getItem("lekhi-sound")) !== "off"
+      );
+    } catch {
+      return true;
+    }
+  });
+  const phase = state?.phase;
+  useEffect(() => {
+    try {
+      localStorage.setItem("lekhi-music", music ? "on" : "off");
+    } catch {}
+    function sync() {
+      if (phase === "playing" && !document.hidden) {
+        unlock();
+        if (music) {
+          playMusic();
+          return;
+        }
+      }
+      pauseMusic(!phase || phase === "won" || phase === "lost");
+    }
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      pauseMusic();
+    };
+  }, [phase, music]);
   const [local, setLocal] = useState(false),
     sock = useRef(null),
     localGame = useRef(null),
@@ -392,10 +394,10 @@ function App() {
     vc.current?.unlock();
     setNotice("");
     if (!__SOLO_ONLY__ && sock.current?.readyState === WebSocket.OPEN) {
-      send({ type: "create", hero });
+      send({ type: "create", hero, level: startLevel });
       return;
     }
-    const g = newGame();
+    const g = newGame(startLevel);
     addPlayer(g, "local", hero);
     localGame.current = g;
     localKeys.current = new Map();
@@ -472,22 +474,50 @@ function App() {
             </button>
           </nav>
           <div className="header-right">
-            <span className="connect">
-              <i className={__SOLO_ONLY__ || net === "online" ? "" : "off"} />
-              {__SOLO_ONLY__
-                ? "Одиночная игра"
-                : net === "online"
+            <button
+              className="mobile-guide"
+              onClick={() => headerNav("guide")}
+              aria-label="Управление"
+              title="Управление"
+            >
+              <Icon name="key" size={18} />
+              <span>Управление</span>
+            </button>
+            {!__SOLO_ONLY__ && (
+              <span className="connect">
+                <i className={net === "online" ? "" : "off"} />
+                {net === "online"
                   ? "Сервер онлайн"
                   : net === "offline"
                     ? "Локальный режим"
                     : "Подключение"}
-            </span>
+              </span>
+            )}
             <button
               className="icon-btn"
+              aria-pressed={music}
+              aria-label={music ? "Выключить музыку" : "Включить музыку"}
+              title={music ? "Выключить музыку" : "Включить музыку"}
+              onClick={() => {
+                unlock();
+                setMusic(!music);
+              }}
+            >
+              <Icon name={music ? "music" : "musicOff"} />
+            </button>
+            <button
+              className="icon-btn"
+              aria-pressed={sound}
               aria-label={
-                sound ? "Выключить звуки игры" : "Включить звуки игры"
+                sound
+                  ? "Выключить звуковые эффекты"
+                  : "Включить звуковые эффекты"
               }
-              title={sound ? "Выключить звуки игры" : "Включить звуки игры"}
+              title={
+                sound
+                  ? "Выключить звуковые эффекты"
+                  : "Включить звуковые эффекты"
+              }
               onClick={() => {
                 unlock();
                 setSound(!sound);
@@ -517,23 +547,25 @@ function App() {
               voice={voice}
               voiceAction={() => vc.current.toggle()}
               listen={() => vc.current.play()}
+              openMap={() => headerNav("map")}
               offline={local}
             />
-            <ControlsStrip onHelp={() => headerNav("guide")} />
           </>
         ) : (
           <Landing
-            help={() => open("guide")}
-            start={() => open("pick")}
-            duo={() => open("rooms")}
+            start={(i) => {
+              setStartLevel(i);
+              open("pick");
+            }}
+            duo={() => {
+              setStartLevel(0);
+              open("rooms");
+            }}
             map={map}
             games={games.length}
           />
         )}
         <footer>
-          <span>
-            <Icon name="pin" size={13} /> Марьино, Москва
-          </span>
           <button onClick={() => headerNav("map")}>
             Карта и источники <Icon name="external" size={12} />
           </button>
@@ -554,7 +586,7 @@ function App() {
           }
         >
           {panel === "map" ? (
-            <MapPanel initial={mapStage} />
+            <MapPanel initial={mapStage} state={state} />
           ) : panel === "guide" ? (
             <Guide />
           ) : panel === "rooms" ? (
@@ -609,6 +641,7 @@ function App() {
           ) : (
             <CharacterSelect
               hero={hero}
+              level={startLevel}
               setHero={setHero}
               start={start}
               duo={panel === "duopick"}

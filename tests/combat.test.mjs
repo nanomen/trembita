@@ -48,7 +48,7 @@ for (let level = 0; level < LEVELS.length; level++) {
     tick(s, inputs, 0.025);
     assert.ok(s.amp && s.enemies.some((e) => e.boss));
     for (const p of s.players)
-      queueInput(inputs, p.id, { ...blank(), plug: true, shoot: true });
+      queueInput(inputs, p.id, { ...blank(), shoot: true });
     tick(s, inputs, 0.025);
     assert.ok(a.plugged && b.plugged);
     assert.deepEqual(
@@ -62,3 +62,35 @@ for (let level = 0; level < LEVELS.length; level++) {
     assert.equal(s.phase, level === 2 ? "won" : "clear");
   });
 }
+
+test("Одно нажатие у тренировочного комбика подключает гитару и зажигает мишень", () => {
+  const s = newGame(),
+    p = addPlayer(s, "one", "l"),
+    keys = new Map();
+  const dt = 1 / 40;
+  assert.ok(s.amp.targetX && !s.wave);
+  queueInput(keys, p.id, { ...blank(), shoot: true });
+  queueInput(keys, p.id, blank());
+  tick(s, keys, dt);
+  assert.ok(p.plugged);
+  assert.equal(s.notes.length, 1);
+  for (let i = 0; i < 20; i++) tick(s, keys, dt);
+  assert.ok(s.amp.litUntil > s.time);
+  p.x = s.amp.x + 204;
+  tick(s, keys, dt);
+  assert.equal(p.plugged, false);
+});
+
+test("Короткое нажатие перед приземлением даёт ровно один следующий прыжок", () => {
+  const s = newGame(),
+    p = addPlayer(s, "one", "ch"),
+    keys = new Map();
+  p.z = 4;
+  p.vz = -110;
+  queueInput(keys, p.id, { ...blank(), jump: true });
+  queueInput(keys, p.id, blank());
+  for (let i = 0; i < 9; i++) tick(s, keys, 0.025);
+  assert.ok(p.z > 24);
+  for (let i = 0; i < 60; i++) tick(s, keys, 0.025);
+  assert.equal(p.z, 0);
+});

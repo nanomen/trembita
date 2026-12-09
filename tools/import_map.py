@@ -126,7 +126,13 @@ def import_map(files):
             along+=length
         landmarks.append({'id':wid,'name':name,'address':address,'floors':feature['floors'],'point':center,
                           'level':0,'position':round(best[1]/along,4)})
-    return {'landmarks':landmarks,'originLatLon':ORIGIN,'projection':'local metres east/south','stages':stages,'features':map_features,
+    places = []
+    for wid, key, name, level in [('656569653', 'football', 'Футбольная площадка', 0),
+                                   ('1071665206', 'fountain', 'Фонтан в парке', 2)]:
+        points = [nodes[n] for n in ways[wid][0][:-1]]
+        center = [round(sum(axis) / len(points), 1) for axis in zip(*points)]
+        places.append({'id': wid, 'key': key, 'name': name, 'level': level, 'point': center, 'points': points})
+    return {'landmarks':landmarks, 'places':places,'originLatLon':ORIGIN,'projection':'local metres east/south','stages':stages,'features':map_features,
             'attribution':'© OpenStreetMap contributors','license':'https://opendatacommons.org/licenses/odbl/1-0/'}
 
 if __name__=='__main__':

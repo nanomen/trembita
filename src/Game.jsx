@@ -2,23 +2,20 @@ import React, { useEffect, useRef } from "react";
 import { renderGame, route } from "./art.js";
 import { H, W, LEVELS, HEROES, limit, blank, nearAmp } from "./world.js";
 import { sectionAt } from "./levels.js";
-import { tone } from "./sound.js";
+import { tone, unlock } from "./sound.js";
+import { RouteMap } from "./RouteMap.jsx";
+import { progressAt } from "./geography.js";
 import Icon from "./Icons.jsx";
 const bindings = {
   ArrowLeft: "left",
-  KeyA: "left",
   ArrowRight: "right",
-  KeyD: "right",
   ArrowUp: "up",
-  KeyW: "up",
   ArrowDown: "down",
-  KeyS: "down",
   Space: "jump",
   KeyZ: "hit",
   KeyJ: "hit",
   KeyX: "chord",
   KeyK: "chord",
-  KeyE: "plug",
   KeyC: "shoot",
 };
 export default function Game({
@@ -30,8 +27,10 @@ export default function Game({
   voiceAction,
   listen,
   offline,
+  openMap,
 }) {
   const canvas = useRef(null),
+    ampMarker = useRef(null),
     latest = useRef(state),
     keys = useRef(blank()),
     camera = useRef(null);
@@ -78,6 +77,11 @@ export default function Game({
       const players = s.players.map(smooth),
         enemies = s.enemies.map(smooth);
       display = new Map([...players, ...enemies].map((p) => [p.id, p]));
+      if (ampMarker.current && s.amp)
+        ampMarker.current.style.setProperty(
+          "--amp-x",
+          (100 * (s.amp.x - camera.current)) / W + "%",
+        );
       if (canvas.current)
         renderGame(canvas.current, { ...s, players, enemies }, camera.current);
       for (const f of s.fx)
@@ -90,7 +94,7 @@ export default function Game({
     camera.current = null;
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [index]);
+  }, [index, state.round]);
   useEffect(() => {
     const release = () => {
       keys.current = blank();
@@ -105,15 +109,13 @@ export default function Game({
           send({ type: phase === "playing" ? "pause" : "resume" });
         return;
       }
-      if (
-        phase !== "playing" ||
-        (e.target.tagName === "BUTTON" &&
-          (e.code === "Space" || e.code === "Enter"))
-      )
-        return;
+      if (phase !== "playing") return;
       if (bindings[e.code]) {
         e.preventDefault();
-        if (!e.repeat) input(bindings[e.code], true);
+        if (!e.repeat) {
+          unlock();
+          input(bindings[e.code], true);
+        }
       }
     };
     const up = (e) => {
@@ -122,31 +124,45 @@ export default function Game({
         input(bindings[e.code], false);
       }
     };
+    const hidden = () => {
+      if (document.hidden) release();
+    };
+    if (phase === "playing") canvas.current?.focus({ preventScroll: true });
+    document.addEventListener("visibilitychange", hidden);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", release);
     release();
     return () => {
+      document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", release);
       release();
     };
   }, [phase, send]);
-  const touch = (action, label) => (
-    <button
-      aria-label={label}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
+  const pressHandlers = (action) => ({
+    onPointerDown(e) {
+      e.preventDefault();
+      unlock();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      input(action, true);
+    },
+    onPointerUp: () => input(action, false),
+    onPointerCancel: () => input(action, false),
+    onLostPointerCapture() {
+      if (keys.current[action]) input(action, false);
+    },
+    onClick(e) {
+      if (e.detail === 0) {
+        unlock();
         input(action, true);
-      }}
-      onPointerUp={() => input(action, false)}
-      onPointerCancel={() => input(action, false)}
-      onLostPointerCapture={() => {
-        if (keys.current[action]) input(action, false);
-      }}
-    >
+        input(action, false);
+      }
+    },
+  });
+  const touch = (action, label) => (
+    <button aria-label={label} {...pressHandlers(action)}>
       {label}
     </button>
   );
@@ -154,7 +170,7 @@ export default function Game({
   const landmark = route.landmarks?.find(
     (l) =>
       l.level === index &&
-      Math.abs(l.position - player.x / level.length) < 0.075,
+      Math.abs(l.position - progressAt(index, player.x)) < 0.075,
   );
   const section = sectionAt(level, player.x);
   const obstacle = level.terrain.find(
@@ -165,30 +181,46 @@ export default function Game({
   );
   const vinyl = state.enemies.some((e) => e.type === "vinyl");
   const terrainHint = {
+    landing: "На площадку можно запрыгнуть",
     car: "Обойди машину или запрыгни на крышу",
     rail: "Перепрыгни ограждение",
     case: "Обойди кофр или перепрыгни его",
     gap: "Прыгай через разрыв в настиле",
     soundcheck: "Янтарный свет — скоро импульс. Уйди в сторону или прыгни",
   };
+  const inRange = nearAmp(state, player);
+  const showAmp = state.amp && (boss || Math.abs(state.amp.x - player.x) < 215);
   const ampHelp = player.plugged
-    ? "C · Звуковая волна  /  E · Отсоединиться"
-    : nearAmp(state, player)
-      ? "E · Подключить гитару к комбику"
-      : "Босс · Доберись до комбика";
-  const action = boss
-    ? ampHelp
-    : nearbyBox
-      ? "Подбери бокс с молнией · +60 к суперудару"
-      : vinyl
-        ? "Винильщик бросает пластинку · смени линию или прыгни"
-        : state.locked
-          ? "Разберись с шумовой бандой"
-          : obstacle
-            ? terrainHint[obstacle.kind]
-            : landmark
-              ? landmark.name
-              : "Вперёд по маршруту";
+    ? Math.abs(player.x - state.amp.x) > 165
+      ? "Кабель натянут · подойди ближе к комбику"
+      : "Гитара подключена · держи C для серии волн"
+    : inRange
+      ? "Нажми C или кнопку над комбиком"
+      : state.amp?.x < player.x
+        ? "← Комбик слева"
+        : "Комбик справа →";
+  const healing =
+    player.hp < 100 &&
+    state.health.some((b) => !b.used && Math.abs(player.x - b.x) < 62);
+  const fish = state.enemies.some((e) => e.type === "fish");
+  const action =
+    showAmp && (boss || !state.locked)
+      ? ampHelp
+      : healing
+        ? "Подойди к зелёному кресту · до +40 здоровья"
+        : fish
+          ? "Рябь на воде · рыбу можно ударить или обойти"
+          : nearbyBox
+            ? "Подбери бокс с молнией · +60 к суперудару"
+            : vinyl
+              ? "Винильщик бросает пластинку · смени линию или прыгни"
+              : state.locked
+                ? "Разберись с шумовой бандой"
+                : obstacle
+                  ? terrainHint[obstacle.kind]
+                  : landmark
+                    ? landmark.name
+                    : "Вперёд по маршруту";
   return (
     <section className="live-game">
       <div className="live-top">
@@ -227,7 +259,27 @@ export default function Game({
         </div>
       </div>
       <div className="stage-screen">
-        <canvas ref={canvas} width={W} height={H} aria-label="Игровая сцена" />
+        <canvas
+          ref={canvas}
+          tabIndex={-1}
+          width={W}
+          height={H}
+          aria-label="Игровая сцена"
+        />
+        {showAmp && player.hp > 0 && phase === "playing" && (
+          <button
+            ref={ampMarker}
+            className={"amp-marker" + (player.plugged ? " connected" : "")}
+            disabled={!inRange && !player.plugged}
+            aria-label={
+              player.plugged ? "Звуковая волна" : "Подключить гитару к комбику"
+            }
+            {...pressHandlers("shoot")}
+          >
+            <kbd>C</kbd>
+            {player.plugged ? "Волна" : inRange ? "Подключить" : "Комбик"}
+          </button>
+        )}
         <div className="hud">
           {state.players.map((p) => (
             <div key={p.id} className="player-hud">
@@ -253,9 +305,7 @@ export default function Game({
                   <i style={{ width: p.charge + "%" }} />
                 </div>
                 <small>
-                  {p.charge >= 100
-                    ? "X · СУПЕР ГОТОВ"
-                    : "СУПЕР " + p.charge + "%"}
+                  {p.charge >= 100 ? "СУПЕР ГОТОВ" : "СУПЕР " + p.charge + "%"}
                 </small>
               </div>
             </div>
@@ -329,7 +379,7 @@ export default function Game({
           {player.hp ? action : "Ждём окончания уровня"}
         </span>
         <span>
-          {Math.floor((100 * player.x) / level.length)}% · {player.score} ОЧК.
+          {Math.floor(100 * progressAt(index, player.x))}% · {player.score} ОЧК.
         </span>
       </div>
       {!!voice.note && (
@@ -351,11 +401,20 @@ export default function Game({
           {touch("jump", "Прыжок")}
           {touch("hit", "Удар")}
           {touch("chord", "Супер")}
-          {boss && touch("plug", player.plugged ? "Откл." : "Комбик")}
-          {boss && touch("shoot", "Волна")}
+          {showAmp &&
+            (player.plugged || inRange) &&
+            touch("shoot", player.plugged ? "Волна" : "Подключить")}
         </div>
       </div>
       <div className="game-footer">
+        <button
+          className="mini-map"
+          onClick={openMap}
+          aria-label="Открыть карту текущего уровня"
+        >
+          <RouteMap stage={index} players={state.players} compact />
+          <span>Карта района</span>
+        </button>
         <span className="connect">
           <i className={offline ? "off" : ""} />
           {offline

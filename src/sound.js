@@ -3,14 +3,79 @@ let audio = null,
 export function enable(v) {
   enabled = v;
 }
+let resuming;
 export function unlock() {
   try {
-    audio ??= new AudioContext();
-    if (audio.state === "suspended") audio.resume().catch(() => {});
+    if (!audio || audio.state === "closed") audio = new AudioContext();
+    if (audio.state !== "running" && !resuming)
+      resuming = audio
+        .resume()
+        .catch(() => {})
+        .finally(() => {
+          resuming = null;
+        });
+    return resuming;
   } catch {}
 }
+let scoreBuffer,
+  song,
+  wanted = false,
+  offset = 0;
+export async function playMusic() {
+  wanted = true;
+  if (!audio || song) return;
+  try {
+    scoreBuffer ??= fetch("./assets/district-riff.mp3")
+      .then((r) => {
+        if (!r.ok) throw Error("Soundtrack " + r.status);
+        return r.arrayBuffer();
+      })
+      .then((bytes) => audio.decodeAudioData(bytes))
+      .catch((err) => {
+        scoreBuffer = null;
+        throw err;
+      });
+    const buffer = await scoreBuffer;
+    if (!wanted || song) return;
+    const source = audio.createBufferSource(),
+      gain = audio.createGain();
+    const now = audio.currentTime;
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.17, now + 0.03);
+    source.connect(gain).connect(audio.destination);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start(now, offset);
+    song = { source, gain, start: now - offset };
+  } catch {}
+}
+export function pauseMusic(reset = false) {
+  wanted = false;
+  if (song) {
+    const { source, gain, start } = song,
+      now = audio.currentTime;
+    offset = (now - start) % source.buffer.duration;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, 0.007);
+    source.stop(now + 0.03);
+    song = null;
+  }
+  if (reset) offset = 0;
+}
 export function tone(kind) {
-  if (!enabled || !audio || audio.state !== "running") return;
+  if (!enabled || !audio || document.hidden) return;
+  if (audio.state !== "running") {
+    const when = performance.now();
+    unlock()?.then(() => {
+      if (audio.state === "running" && performance.now() - when < 180)
+        tone(kind);
+    });
+    return;
+  }
   const settings = {
     acoustic: [220, 0.24, "triangle"],
     electric: [147, 0.16, "sawtooth"],
@@ -19,8 +84,11 @@ export function tone(kind) {
     plug: [440, 0.07, "sine"],
     "charge-box": [659.25, 0.21, "triangle"],
     vinyl: [440, 0.1, "sine"],
+    heal: [523.25, 0.26, "triangle"],
     splash: [100, 0.19, "triangle"],
     wave: [165, 0.16, "sawtooth"],
+    impact: [92, 0.08, "square"],
+    foe: [117, 0.11, "triangle"],
     hurt: [68, 0.1, "triangle"],
     break: [196, 0.14, "square"],
     dust: [222, 0.06, "triangle"],
@@ -50,6 +118,10 @@ export function tone(kind) {
     );
     env.gain.exponentialRampToValueAtTime(0.0001, t + f[1]);
     osc.connect(env).connect(audio.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      env.disconnect();
+    };
     osc.start(t);
     osc.stop(t + f[1] + 0.01);
   }

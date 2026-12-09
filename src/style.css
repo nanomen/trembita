@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
-  --bg: #161516;
-  --panel: #27272a;
-  --line: #424143;
+  --bg: #090f1c;
+  --panel: #172536;
+  --line: #3b4b60;
   --muted: #bab2ab;
   --cream: #f3f1ec;
   --accent: #e5d3bf;
@@ -52,8 +52,8 @@ svg {
 }
 header {
   height: 70px;
-  border-bottom: 1px solid #302c2c;
-  background: #161516;
+  border-bottom: 1px solid #28384b;
+  background: #090f1c;
 }
 .header-inner,
 main {
@@ -61,6 +61,7 @@ main {
   margin: auto;
   padding: 0 clamp(20px, 4.4vw, 74px);
 }
+
 .header-inner,
 nav,
 .header-right,
@@ -68,11 +69,6 @@ nav,
 .connect,
 .icon-btn,
 .actions,
-.genre,
-.cover-location,
-.control-strip,
-.control-strip > div,
-.control-strip > span,
 .section-title,
 .section-title > div,
 .section-title button,
@@ -160,7 +156,7 @@ nav .current:after {
 .icon-btn,
 .close {
   border: 1px solid var(--line);
-  background: #211d1e;
+  background: #101c2c;
   border-radius: 6px;
   width: 36px;
   height: 36px;
@@ -184,8 +180,8 @@ main {
   isolation: isolate;
   min-height: 425px;
   height: clamp(425px, 38.2vw, 548px);
-  border: 1px solid #5c504a;
-  border-radius: 11px 11px 0 0;
+  border: 1px solid #485969;
+  border-radius: 11px;
   overflow: hidden;
   background: #3c3837;
 }
@@ -204,12 +200,12 @@ main {
   background:
     linear-gradient(
       90deg,
-      rgba(22, 21, 22, 0.94) 0%,
-      rgba(33, 29, 30, 0.81) 25%,
-      rgba(39, 39, 42, 0.42) 43%,
+      rgba(9, 15, 28, 0.94) 0%,
+      rgba(16, 28, 44, 0.81) 25%,
+      rgba(23, 37, 54, 0.42) 43%,
       transparent 68%
     ),
-    linear-gradient(0deg, #16151662, transparent 20%);
+    linear-gradient(0deg, #090f1c62, transparent 20%);
 }
 .cover-body {
   height: 100%;
@@ -220,33 +216,24 @@ main {
   padding: 28px 4.45%;
   position: relative;
 }
-.genre,
-.eyebrow,
-.cover-location {
+
+.eyebrow {
   font: 500 10px/1.45 var(--mono);
   letter-spacing: 1.5px;
 }
-.genre {
-  gap: 10px;
-  font-size: 11px;
-  color: #e5ded5;
-  letter-spacing: 1.5px;
-}
-.genre i,
+
 .section-rule {
   width: 22px;
   height: 3px;
   background: var(--accent);
   display: inline-block;
 }
-.genre span {
-  color: #a09081;
-}
+
 .cover h1 {
   font: 900 italic clamp(62px, 6.65vw, 103px) / 0.93 var(--display);
   letter-spacing: -0.065em;
   margin: 21px 0 16px -4px;
-  text-shadow: 3px 4px 0 #211d1e;
+  text-shadow: 3px 4px 0 #101c2c;
 }
 .cover h1 em {
   color: var(--accent);
@@ -282,7 +269,7 @@ main {
 .primary {
   background: var(--accent);
   border: 1px solid #e5ded5;
-  color: #211d1e;
+  color: #101c2c;
   box-shadow: 0 3px 0 #817770;
 }
 .primary:hover {
@@ -294,52 +281,16 @@ main {
   box-shadow: none;
 }
 .secondary {
-  background: #211d1ece;
+  background: #101c2cce;
   border: 1px solid #817770;
   color: #f3f1ec;
 }
-.cover-location {
-  position: absolute;
-  right: 17px;
-  bottom: 15px;
-  background: #211d1edc;
-  border: 1px solid #ad9a9450;
-  padding: 5px 8px;
-  gap: 6px;
-  color: #e5ded5;
-  font-size: 9px;
-  letter-spacing: 1px;
-  border-radius: 3px;
-}
-.control-strip {
-  min-height: 48px;
-  background: #27272a;
-  border: 1px solid var(--line);
-  border-top: 0;
-  border-radius: 0 0 9px 9px;
-  gap: 23px;
-  padding: 9px 21px;
-  font-size: 12px;
-  color: #bab2ab;
-}
-.control-strip > div,
-.control-strip > span {
-  gap: 7px;
-}
-.control-strip > div {
-  padding-right: 19px;
-  border-right: 1px solid #424143;
-  color: #e5ded5;
-  font-weight: 600;
-}
-.control-strip > div svg {
-  color: var(--accent);
-}
+
 kbd {
   display: inline-block;
   color: #e5ded5;
-  background: #27272a;
-  border: 1px solid #424143;
+  background: #172536;
+  border: 1px solid #3b4b60;
   border-bottom-width: 2px;
   border-radius: 4px;
   padding: 2px 6px;
@@ -387,8 +338,8 @@ footer button:hover {
   position: relative;
   display: flex;
   align-items: center;
-  background: #211d1e;
-  border: 1px solid #333438;
+  background: #101c2c;
+  border: 1px solid #2c3b4f;
   border-radius: 7px;
   padding: 0;
   text-align: left;
@@ -399,7 +350,7 @@ footer button:hover {
     border-color 0.15s;
 }
 .route-card:hover {
-  background: #27272a;
+  background: #172536;
   border-color: #817770;
 }
 .thumb {
@@ -452,7 +403,7 @@ footer button:hover {
 footer {
   margin-top: 25px;
   padding: 16px 0 2px;
-  border-top: 1px solid #302c2c;
+  border-top: 1px solid #28384b;
   justify-content: space-between;
   color: #9d9893;
   font-size: 11px;
@@ -470,18 +421,18 @@ dialog {
   max-height: calc(100dvh - 32px);
   overflow: auto;
   position: fixed;
-  background: #211d1e;
+  background: #101c2c;
   color: var(--cream);
-  border: 1px solid #5c504a;
+  border: 1px solid #485969;
   border-radius: 12px;
   padding: 28px;
-  box-shadow: 0 30px 100px #16151699;
+  box-shadow: 0 30px 100px #090f1c99;
 }
 dialog.wide {
   width: min(830px, calc(100vw - 24px));
 }
 dialog::backdrop {
-  background: #161516b8;
+  background: #090f1cb8;
   backdrop-filter: blur(5px);
 }
 .close {
@@ -519,10 +470,10 @@ dialog h2,
   position: relative;
   padding: 0 0 14px;
   text-align: left;
-  border: 2px solid #424143;
+  border: 2px solid #3b4b60;
   border-radius: 7px;
   overflow: hidden;
-  background: #27272a;
+  background: #172536;
 }
 .hero-choice.selected {
   border-color: var(--accent);
@@ -617,7 +568,7 @@ dialog h2,
   width: 100%;
   height: auto;
   display: block;
-  border: 1px solid #424143;
+  border: 1px solid #3b4b60;
   border-radius: 5px;
 }
 .map-credit {
@@ -642,8 +593,8 @@ dialog h2,
   color: #bab2ab;
 }
 .map-stops button.chosen {
-  background: #302c2c;
-  border-color: #424143;
+  background: #28384b;
+  border-color: #3b4b60;
   color: #fff;
 }
 .map-stops b {
@@ -683,7 +634,7 @@ dialog h2,
   color: var(--accent);
 }
 .live-game {
-  background: #211d1e;
+  background: #101c2c;
   border: 1px solid var(--line);
   border-radius: 9px 9px 0 0;
   overflow: hidden;
@@ -703,7 +654,7 @@ dialog h2,
 }
 .stage-screen {
   position: relative;
-  background: #211d1e;
+  background: #101c2c;
 }
 .stage-screen > canvas {
   width: 100%;
@@ -723,7 +674,7 @@ dialog h2,
 .player-hud,
 .boss-hud {
   padding: 6px;
-  background: #27272add;
+  background: #172536dd;
   border: 1px solid #817770;
   border-radius: 3px;
   color: white;
@@ -735,7 +686,7 @@ dialog h2,
 }
 .hud-id {
   padding: 3px 7px;
-  color: #27272a;
+  color: #172536;
   font: 900 italic 16px var(--display);
 }
 .hud b,
@@ -764,7 +715,7 @@ dialog h2,
 .stage-overlay {
   position: absolute;
   inset: 0;
-  background: #161516cc;
+  background: #090f1ccc;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -780,9 +731,9 @@ dialog h2,
   margin: 4px 0 14px;
 }
 .live-strip {
-  background: #27272a;
+  background: #172536;
   font: 500 11px var(--mono);
-  border-top: 1px solid #424143;
+  border-top: 1px solid #3b4b60;
 }
 .live-strip span {
   gap: 7px;
@@ -821,13 +772,13 @@ dialog h2,
   user-select: none;
   padding: 8px 9px;
   border: 1px solid #49494d;
-  background: #27272a;
+  background: #172536;
   border-radius: 5px;
   font-weight: 700;
   font-size: 12px;
 }
 .touch-controls button:active {
-  background: #5c504a;
+  background: #485969;
 }
 @media (pointer: coarse) {
   .touch-controls {
@@ -865,9 +816,7 @@ dialog h2,
   .cover p {
     max-width: 330px;
   }
-  .control-strip {
-    gap: 16px;
-  }
+
   .card-text {
     padding-left: 10px;
   }
@@ -922,12 +871,12 @@ dialog h2,
     background:
       linear-gradient(
         0deg,
-        #161516f5 1%,
-        #161516e0 33%,
-        #1615165c 61%,
+        #090f1cf5 1%,
+        #090f1ce0 33%,
+        #090f1c5c 61%,
         transparent 94%
       ),
-      linear-gradient(90deg, #16151677, transparent 65%);
+      linear-gradient(90deg, #090f1c77, transparent 65%);
   }
   .cover-body {
     padding: 22px 20px 28px;
@@ -942,10 +891,7 @@ dialog h2,
     font-size: 13px;
     line-height: 1.45;
   }
-  .genre {
-    font-size: 9px;
-    letter-spacing: 1px;
-  }
+
   .cover .actions {
     margin-top: 14px;
   }
@@ -955,28 +901,7 @@ dialog h2,
     padding: 0 13px;
     font-size: 13px;
   }
-  .cover-location {
-    right: 10px;
-    top: 10px;
-    bottom: auto;
-    font-size: 8px;
-  }
-  .control-strip {
-    padding: 9px 12px;
-    gap: 6px 12px;
-    flex-wrap: wrap;
-    font-size: 10px;
-  }
-  .control-strip > div {
-    display: none;
-  }
-  .control-strip > span {
-    gap: 3px;
-  }
-  .control-strip kbd {
-    font-size: 9px;
-    padding: 2px 4px;
-  }
+
   .route-section {
     margin-top: 23px;
   }
@@ -1014,7 +939,7 @@ dialog h2,
   .map-canvas {
     max-height: 290px;
     object-fit: contain;
-    background: #27272a;
+    background: #172536;
   }
   .map-info .reference {
     height: 105px;
@@ -1099,12 +1024,6 @@ dialog h2,
   .portrait {
     height: 120px;
   }
-  .cover-location svg {
-    width: 12px;
-  }
-  .control-strip + footer {
-    margin-top: 14px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -1117,9 +1036,10 @@ dialog h2,
   display: block;
   color: #e5ded5;
   margin: 9px 0 0 4px;
-  font: 500 clamp(14px, 1.35vw, 21px) / 1.3 var(--mono);
-  letter-spacing: 0.025em;
-  text-shadow: 1px 2px #211d1e;
+  font: 500 clamp(14px, 1.35vw, 21px) / 1.3 var(--display);
+  letter-spacing: 0;
+  word-spacing: -0.06em;
+  text-shadow: 1px 2px #101c2c;
 }
 .cover h1 {
   margin-bottom: 13px;
@@ -1158,14 +1078,14 @@ dialog h2,
   font-size: 12px;
 }
 .pano-tabs .selected {
-  background: #424143;
+  background: #3b4b60;
   border-color: #817770;
   color: #f3f1ec;
 }
 .panoframe {
   position: relative;
   overflow: hidden;
-  background: #211d1e;
+  background: #101c2c;
   border: 1px solid var(--line);
   border-radius: 5px;
 }
@@ -1185,7 +1105,7 @@ dialog h2,
   right: 10px;
   border: 1px solid #817770;
   border-radius: 4px;
-  background: #211d1eea;
+  background: #101c2cea;
 }
 .pano-controls button {
   padding: 5px 9px;
@@ -1209,12 +1129,12 @@ dialog h2,
   left: 10px;
   top: 10px;
   padding: 5px;
-  background: #211d1e;
+  background: #101c2c;
 }
 .charge {
   margin-top: 2px;
   height: 3px;
-  background: #424143;
+  background: #3b4b60;
 }
 .charge i {
   display: block;
@@ -1248,27 +1168,12 @@ dialog h2,
   }
 }
 
-.controls-link {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 2px 18px 2px 0;
-  border-right: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 600;
-}
-.controls-link svg {
-  color: var(--accent);
-}
-.controls-link:hover {
-  text-decoration: underline;
-}
 .card-arrow svg {
   transform: rotate(-45deg);
 }
 @media (max-width: 710px) {
   .cover {
-    background: #211d1e;
+    background: #101c2c;
   }
   .cover > img {
     height: 63%;
@@ -1277,17 +1182,99 @@ dialog h2,
   .cover-shade {
     background: linear-gradient(
       0deg,
-      #211d1e 29%,
-      #211d1eea 42%,
-      #211d1e30 66%,
+      #101c2c 29%,
+      #101c2cea 42%,
+      #101c2c30 66%,
       transparent 82%
     );
   }
-  .controls-link {
-    font-size: 10px;
-    padding-right: 7px;
+}
+
+.stage-screen canvas:focus {
+  outline: none;
+}
+.amp-marker {
+  position: absolute;
+  left: clamp(63px, var(--amp-x, 40%), calc(100% - 63px));
+  bottom: 32%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 1px solid #e8d6b8;
+  border-radius: 3px;
+  background: #162538;
+  color: #fff0cf;
+  font: 600 12px var(--display);
+  touch-action: none;
+  user-select: none;
+}
+.amp-marker::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 4px);
+  border: 4px solid transparent;
+  border-top-color: #e8d6b8;
+}
+.amp-marker.connected {
+  color: #b4e8d3;
+  border-color: currentColor;
+}
+.amp-marker:disabled {
+  color: #e5ded5;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .amp-marker {
+    min-height: 44px;
   }
-  .control-strip {
-    gap: 5px 9px;
+}
+@media (max-width: 420px) {
+  .header-right .connect {
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+.mobile-guide {
+  display: none;
+}
+.game-footer .mini-map {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+.mini-canvas {
+  display: block;
+  width: 82px;
+  height: auto;
+  background: #111e30;
+  border: 1px solid #465668;
+  border-radius: 3px;
+}
+@media (max-width: 710px) {
+  .mobile-guide {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    min-height: 36px;
+  }
+  .game-footer .mini-map {
+    gap: 5px;
+  }
+  .mini-canvas {
+    width: 65px;
+  }
+}
+@media (max-width: 390px) {
+  .mobile-guide span {
+    display: none;
   }
 }

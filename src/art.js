@@ -1,4 +1,11 @@
-import route from "../data/route.json";
+import {
+  route,
+  places,
+  nearestStation,
+  worldAt,
+  waterDistances,
+} from "./geography.js";
+const fountainX = places.find((p) => p.key === "fountain").x;
 import { H, W, FAR, NEAR, LEVELS, limit } from "./world.js";
 import { speakerPhase } from "./levels.js";
 export { route };
@@ -63,36 +70,8 @@ function line(c, x, y, xx, yy, col, width = 1) {
     R(c, x + (xx - x) * t, y + (yy - y) * t, width, width, col);
   }
 }
-function nearestStation(center, points) {
-  let nearest = Infinity,
-    station = 0,
-    walk = 0,
-    angle = 0;
-  for (let i = 1; i < points.length; i++) {
-    const [ax, ay] = points[i - 1],
-      [bx, by] = points[i],
-      dx = bx - ax,
-      dy = by - ay,
-      len = Math.hypot(dx, dy);
-    if (!len) continue;
-    const k = limit(
-      ((center[0] - ax) * dx + (center[1] - ay) * dy) / (len * len),
-      0,
-      1,
-    );
-    const dist = Math.hypot(ax + dx * k - center[0], ay + dy * k - center[1]);
-    if (dist < nearest) {
-      nearest = dist;
-      station = walk + len * k;
-      angle = Math.atan2(dy, dx);
-    }
-    walk += len;
-  }
-  return { station, dist: nearest, angle };
-}
 function architecture(i) {
-  const stage = route.stages[i],
-    length = LEVELS[i].length;
+  const stage = route.stages[i];
   return route.features
     .filter((f) => f.kind === "building" && f.floors >= 3)
     .map((f) => {
@@ -106,7 +85,7 @@ function architecture(i) {
         ([x, y]) => x * Math.cos(n.angle) + y * Math.sin(n.angle),
       );
       return {
-        x: 100 + (n.station / stage.meters) * (length - 130),
+        x: worldAt(i, n.station / stage.meters),
         d: n.dist,
         w: limit((Math.max(...along) - Math.min(...along)) * 0.93, 27, 148),
         floors: f.floors,
@@ -254,24 +233,75 @@ function courtFence(c, x, y, w) {
   }
   for (let j = 0; j < w; j += 38) R(c, x + j, y - 1, 2, 24, "#414e51");
   R(c, x, y, w, 1, "#455c60");
-  R(c, x + w * 0.72, y - 13, 3, 26, "#585967");
-  R(c, x + w * 0.72 - 9, y - 16, 20, 11, "#d7c8ae");
-  R(c, x + w * 0.72 - 4, y - 8, 12, 2, "#ae583e");
-  line(c, x + w * 0.72 - 3, y - 6, x + w * 0.72, y - 2, "#e2d8c1");
-  line(c, x + w * 0.72 + 5, y - 6, x + w * 0.72 + 2, y - 2, "#e2d8c1");
 }
-function garageRow(c, x, y, count) {
-  const colors = ["#677e84", "#9d7b6c", "#89908b", "#777b86"];
-  for (let j = 0; j < count; j++) {
-    const xx = x + j * 42,
-      body = colors[j % colors.length];
-    R(c, xx, y - 23, 43, 24, "#564f55");
-    R(c, xx + 2, y - 22, 38, 21, body);
-    R(c, xx - 2, y - 25, 45, 3, "#c7b9a6");
-    R(c, xx + 21, y - 22, 1, 21, "#575861");
-    for (let k = 5; k < 38; k += 4) R(c, xx + k, y - 20, 1, 17, "#45485238");
-    R(c, xx + 18, y - 12, 2, 2, "#d2c7ac");
+function footballPitch(c, x, end) {
+  const left = x + 40,
+    right = end - 40,
+    mid = places.find((p) => p.key === "football").x;
+  const paint = "#e1ddbf";
+  R(c, x, 215, end - x, 58, "#647a59");
+  for (let j = x; j < end; j += 112) R(c, j, 215, 56, 58, "#6d825e");
+  for (let j = x; j < end; j += 154) courtFence(c, j, 181, 154);
+  for (const y of [219, 269]) R(c, left, y, right - left, 1, paint);
+  R(c, mid, 219, 2, 51, paint);
+  c.strokeStyle = paint;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.ellipse(mid, 244, 32, 12, 0, 0, Math.PI * 2);
+  c.stroke();
+  R(c, mid - 1, 243, 3, 2, paint);
+  for (const [goal, inward] of [
+    [left, 1],
+    [right, -1],
+  ]) {
+    R(c, goal, 219, 1, 51, paint);
+    for (const [depth, y, height] of [
+      [68, 226, 36],
+      [26, 234, 20],
+    ]) {
+      const boundary = goal + inward * depth;
+      R(c, Math.min(goal, boundary), y, depth, 1, paint);
+      R(c, Math.min(goal, boundary), y + height, depth, 1, paint);
+      R(c, boundary, y, 1, height, paint);
+    }
+    R(c, goal + inward * 48, 243, 2, 2, paint);
+    const front = goal + inward * 7,
+      rear = goal - inward * 14;
+    const frame = "#faf0d8",
+      net = "#c9d4bc";
+    poly(
+      c,
+      [rear, 238, goal, 216, front, 235, rear + inward * 6, 256],
+      "#8c9d8166",
+    );
+    for (let j = 0; j <= 18; j += 3) {
+      const t = j / 18;
+      line(
+        c,
+        goal + inward * 7 * t,
+        216 + j,
+        rear + inward * 6 * t,
+        238 + j,
+        net,
+      );
+      line(
+        c,
+        goal + (rear - goal) * t,
+        216 + t * 22,
+        front + (rear + inward * 6 - front) * t,
+        235 + t * 21,
+        net,
+      );
+    }
+    line(c, goal, 216, rear, 238, frame, 2);
+    line(c, front, 235, rear + inward * 6, 256, frame, 2);
+    line(c, goal, 216, front, 235, frame, 2);
+    R(c, goal, 216, 2, 22, frame);
+    R(c, front, 235, 2, 22, frame);
   }
+  // A spare ball by the touchline, outside the fighting lane.
+  R(c, mid + 81, 213, 6, 4, "#e9e4cb");
+  R(c, mid + 83, 214, 2, 2, "#3b4545");
 }
 function canopy(c, x, y) {
   R(c, x, y - 32, 3, 33, "#485362");
@@ -308,6 +338,123 @@ function truss(c, x, y, w, h) {
     );
   }
 }
+function stairwell(c, level, x, end) {
+  const span = end - x;
+  R(c, x, 0, span, 210, "#d4c8ac");
+  R(c, x, 102, span, 100, "#779793");
+  R(c, x, 100, span, 3, "#b7c4ae");
+  R(c, x, 194, span, 14, "#496463");
+  R(c, x, 208, span, 74, "#ad9b89");
+  for (let y = 211; y < H; y += 12) {
+    R(c, x, y, span, 1, "#857c77");
+    for (let j = x + ((y - 211) % 24 ? 15 : 0); j < end; j += 32)
+      R(c, j, y, 1, 12, "#988a80");
+  }
+  for (let j = x + 18; j < end; j += 280) {
+    R(c, j, 8, 147, 2, "#aea994");
+    R(c, j + 13, 11, 78, 5, "#5f6863");
+    R(c, j + 16, 12, 72, 2, "#ffefcc");
+    R(c, j + 2, 111, 43, 90, "#545f5d");
+    R(c, j + 5, 114, 37, 87, "#8d9a8c");
+    R(c, j + 23, 115, 1, 86, "#4e615e");
+    R(c, j + 46, 152, 4, 10, "#4d5e5b");
+    R(c, j + 11, 105, 25, 4, "#6c7064");
+    for (let k = 0; k < 12; k++) {
+      const tx = j + 80 + k * 3,
+        ty = 201 - k * 3;
+      R(c, tx, ty, 4, 204 - ty, "#887d71");
+      R(c, tx, ty, 4, 2, "#ece0c4");
+      if (k % 3 === 0) R(c, tx, ty - 19, 2, 19, "#546966");
+    }
+    line(c, j + 80, 182, j + 115, 147, "#6a5950", 3);
+    for (let k = 0; k < 8; k++) {
+      const bx = j + 152 + (k % 4) * 10,
+        by = 168 + Math.floor(k / 4) * 11;
+      R(c, bx, by, 9, 10, "#647774");
+      R(c, bx + 1, by + 2, 6, 1, "#303f42");
+    }
+  }
+  for (const w of level.waves.flatMap((w) => w.windows || [])) {
+    R(c, w - 39, 61, 78, 71, "#6a6e63");
+    R(c, w - 36, 64, 72, 65, "#e7d8bb");
+    R(c, w - 32, 68, 64, 57, "#93afb7");
+    for (let i = 0; i < 4; i++) {
+      R(c, w - 32 + i * 16, 91 + (i % 2) * 7, 16, 34 - (i % 2) * 7, "#a39696");
+      for (let k = 0; k < 4; k++)
+        R(c, w - 30 + i * 16 + k * 3, 99 + (i % 2) * 7, 2, 3, "#606c78");
+    }
+    R(c, w - 32, 118, 64, 7, "#6c8273");
+    R(c, w - 13, 66, 4, 61, "#e5dbbf");
+    poly(c, [w + 32, 66, w + 45, 59, w + 45, 119, w + 32, 128], "#7d8985");
+    line(c, w + 33, 66, w + 45, 59, "#eee2c7", 2);
+    R(c, w + 43, 60, 2, 59, "#d7d1bd");
+    R(c, w - 42, 129, 85, 5, "#e8dac0");
+    R(c, w - 40, 134, 80, 2, "#6e7770");
+    for (let j = 0; j < 10; j++) R(c, w - 26 + j * 5, 164, 4, 24, "#b2b2a3");
+  }
+  R(c, x, 0, 9, 209, "#5c6260");
+  R(c, x + 9, 3, 3, 205, "#f1dec3");
+  R(c, x + 15, 74, 73, 15, "#344e59");
+  c.fillStyle = "#f0e4c7";
+  c.font = "bold 8px monospace";
+  c.fillText("ГОЛОВАНОВА 13", x + 21, 84);
+}
+function parkLawn(c, x, end, rnd) {
+  R(c, x, 117, end - x, 91, "#77866c");
+  for (let j = x; j < end + 32; j += 16)
+    tree(c, j, 149, 22 + rnd() * 18, Math.floor(rnd() * 1e8), palettes[2]);
+  poly(c, [x, 189, end, 162, end, 168, x, 201], "#b5aa91");
+  for (let j = x + 18; j < end; j += 113) {
+    tree(c, j, 201, 36 + rnd() * 28, Math.floor(rnd() * 1e8), palettes[2]);
+    for (let k = 0; k < 30; k++)
+      R(c, j + rnd() * 108, 166 + rnd() * 33, 2, 1, "#9aa079");
+  }
+  R(c, x, 208, end - x, 74, "#a6998b");
+  for (let y = 215; y < H; y += 10) {
+    R(c, x, y, end - x, 1, "#8d827a");
+    for (let j = x + (y % 20 ? 5 : 15); j < end; j += 22)
+      R(c, j, y, 1, 9, "#9c9085");
+  }
+}
+function fountain(c, x, y) {
+  c.fillStyle = "#555f68";
+  c.beginPath();
+  c.ellipse(x, y, 62, 9, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#94b1b4";
+  c.beginPath();
+  c.ellipse(x, y - 3, 60, 7, 0, 0, Math.PI * 2);
+  c.fill();
+  for (const offset of [-36, -20, 0, 20, 36]) {
+    const height = 40 - Math.abs(offset) * 0.6;
+    for (let k = 0; k < 20; k++) {
+      const t = k / 19;
+      R(
+        c,
+        x + offset * t,
+        y - 5 - 4 * t * (1 - t) * height,
+        2,
+        2,
+        k % 4 ? "#b9d5cc" : "#edf1cf",
+      );
+    }
+  }
+}
+function pondTerrace(c, x) {
+  for (const j of [0, 98]) pergola(c, x + j, 204);
+  c.fillStyle = "#544e50";
+  c.beginPath();
+  c.ellipse(x + 72, 207, 17, 3, 0, 0, Math.PI * 2);
+  c.fill();
+  for (const j of [-9, 8])
+    line(c, x + 72 + j, 197, x + 72 + j * 1.3, 207, "#454c51", 2);
+  c.fillStyle = "#b1a08c";
+  c.beginPath();
+  c.ellipse(x + 72, 196, 17, 3, 0, 0, Math.PI * 2);
+  c.fill();
+  for (const j of [-17, 13]) R(c, x + 72 + j, 201, 8, 2, "#796d62");
+}
+
 function decorateRoute(c, level, full) {
   const rnd = rand(1707 + level.length);
   level.sections.forEach((part, i) => {
@@ -319,40 +466,44 @@ function decorateRoute(c, level, full) {
     c.beginPath();
     c.rect(x, 0, span, H);
     c.clip();
-    if (scene === "parking" || scene === "garages") {
-      R(c, x, 218, span, 54, scene === "parking" ? "#78768099" : "#827b7688");
+    if (scene === "parking") {
+      R(c, x, 218, span, 54, "#78768099");
       for (let j = x + 14; j < end; j += 88) {
         line(c, j, 223, j - 8, 239, "#d3c7ac");
         R(c, j - 8, 239, 29, 1, "#d3c7ac");
       }
-      if (scene === "garages")
-        for (let j = x + 28; j < end; j += 330) garageRow(c, j, 207, 5);
-      else
-        for (let j = x + 75; j < end; j += 370) {
-          R(c, j, 181, 49, 2, "#cbbeb2");
-          R(c, j + 2, 183, 2, 22, "#595866");
-          R(c, j + 42, 183, 2, 22, "#595866");
-          bench(c, j + 8, 204);
-        }
-    }
-    if (scene === "court") {
-      R(c, x, 216, span, 56, "#a77966");
-      R(c, x, 219, span, 2, "#e3cdb0");
-      R(c, x, 268, span, 2, "#e3cdb0");
-      for (let j = x + 30; j < end; j += 274) {
-        courtFence(c, j, 180, 154);
-        R(c, j + 70, 219, 2, 49, "#e3cdb0");
-        c.strokeStyle = "#e3cdb0";
-        c.lineWidth = 2;
-        c.beginPath();
-        c.ellipse(j + 71, 244, 23, 12, 0, 0, Math.PI * 2);
-        c.stroke();
-        R(c, j + 170, 228, 38, 1, "#e3cdb0");
-        R(c, j + 170, 228, 1, 30, "#e3cdb0");
-        R(c, j + 170, 257, 38, 1, "#e3cdb0");
+      for (let j = x + 75; j < end; j += 370) {
+        R(c, j, 181, 49, 2, "#cbbeb2");
+        R(c, j + 2, 183, 2, 22, "#595866");
+        R(c, j + 42, 183, 2, 22, "#595866");
+        bench(c, j + 8, 204);
       }
     }
+    if (scene === "landing") stairwell(c, level, x, end);
+    if (scene === "boulevard") {
+      for (let j = x + 15; j < end; j += 143) {
+        tree(c, j, 202, 38, rnd() * 1e8, palettes[0]);
+        bench(c, j + 34, 207);
+      }
+      R(c, x, 212, span, 60, "#a5978c");
+      for (let j = x; j < end; j += 28)
+        for (let y = 218; y < 272; y += 12)
+          R(c, j + (y % 24), y, 17, 1, "#c2b2a0");
+    }
+    if (scene === "parkGate" || scene === "avenue") parkLawn(c, x, end, rnd);
+    if (scene === "parkGate") {
+      R(c, x + 165, 157, 107, 26, "#555e5c");
+      R(c, x + 169, 160, 99, 20, "#ddd8be");
+      c.fillStyle = "#4e6560";
+      c.font = "bold 8px monospace";
+      c.fillText("ПАРК 850-ЛЕТИЯ", x + 183, 173);
+      for (const col of [x + 168, x + 265]) R(c, col, 183, 4, 19, "#565a55");
+    }
+    if (scene === "football") footballPitch(c, x, end);
     if (["shore", "boardwalk", "pier"].includes(scene)) {
+      if (scene === "shore" || scene === "pier") {
+        for (let j = x + 235; j < end - 160; j += 675) pondTerrace(c, j);
+      }
       if (scene === "shore") {
         for (let j = x + 18; j < end; j += 83)
           for (let k = 0; k < 11; k++) {
@@ -419,6 +570,7 @@ function decorateRoute(c, level, full) {
           );
       }
     }
+    if (scene === "avenue") fountain(c, fountainX, 198);
     if (scene === "stage") {
       R(c, x, 211, span, 63, "#77717b");
       for (let j = x; j < end; j += 54) {
@@ -488,7 +640,7 @@ function makeBackdrop(i) {
     R(c, j, 164 - h, 34, h, p.haze);
     R(c, j + 2, 163 - h, 22, 2, p.lit);
   }
-  for (let j = 220; j < full && i !== 2; j += i === 1 ? 1800 : 950) {
+  for (let j = 220; j < full && i === 0; j += i === 1 ? 1800 : 950) {
     tower(c, j, 161);
     for (let a = 0; a < 3; a++)
       for (let k = 0; k < 140; k++) {
@@ -513,7 +665,7 @@ function makeBackdrop(i) {
   c.restore();
   if (i === 0)
     for (const f of buildings[i].filter((b) => b.landmark)) {
-      const xx = f.landmark.position * world,
+      const xx = worldAt(i, f.landmark.position),
         width = limit(f.w * 1.27, 70, 177);
       const facade =
         f.floors === 17
@@ -559,6 +711,16 @@ function makeBackdrop(i) {
         yy = bank + 1 + r() * (203 - bank);
       R(c, xx, yy, 2 + r() * 14, 1, r() > 0.5 ? "#ead2b57c" : "#45586c65");
     }
+    for (let x = 0; x < full; x += 5) {
+      const profile = waterDistances(i, x);
+      if (!profile) continue;
+      const near = limit(201 - profile.near * 0.24, 181, 201);
+      const far = limit(near - 14 - profile.width * 0.29, bank, 169);
+      R(c, x, bank, 5, far - bank, "#748774");
+      R(c, x, far, 5, 2, "#c1bc98");
+      R(c, x, near, 5, 205 - near, "#73816a");
+      R(c, x, near, 5, 2, "#c3b69d");
+    }
     if (i === 2) {
       R(c, 0, 183, full, 19, "#626f60");
       R(c, 0, 183, full, 2, "#85917c");
@@ -591,7 +753,7 @@ function makeBackdrop(i) {
     else bench(c, x + 22, 209);
   }
   if (i === 2) {
-    for (let x = 245; x < full; x += 700) {
+    for (const x of [4050]) {
       R(c, x, 180, 58, 27, "#39585d");
       poly(
         c,
@@ -637,7 +799,7 @@ function makeBackdrop(i) {
   decorateRoute(c, LEVELS[i], full);
   if (i === 0) {
     for (const l of route.landmarks) {
-      const x = Math.round(l.position * world),
+      const x = Math.round(worldAt(i, l.position)),
         text =
           l.id === "34321753"
             ? "ШКОЛА 2087 · КОРПУС 4"
@@ -870,9 +1032,84 @@ function speaker(c, x, y, r, col) {
   poly(c, pts(r - 2), col);
   R(c, x - 2, y - 2, 4, 4, "#171e30");
 }
-function enemy(c, e, i) {
+// Walkers stay on the footpath above the fighting lane. The shared level clock
+// gives both clients the same pedestrians without adding NPCs to combat state.
+function pedestrians(c, level, time, cam) {
+  const coats = ["#a78578", "#879799", "#88788b", "#afa083"];
+  const skin = ["#e2bfa1", "#c99b79", "#b88766", "#d9ad89"];
+  const first = Math.max(0, Math.floor((cam - 190) / 235));
+  const last = Math.floor((cam + W + 170) / 235);
+  for (let n = first; n <= last; n++) {
+    const variant = (n * 3 + level) % 4;
+    const center = 119 + n * 235;
+    if (center > LEVELS[level].length - 90) break;
+    const range = 70 + ((n * 13) % 37);
+    const speed = 10 + ((n * 7 + level) % 8);
+    const progress = (time * speed + n * 73 + level * 35) % (range * 4);
+    const dir = progress < range * 2 ? 1 : -1;
+    const x = center + (dir === 1 ? progress : range * 4 - progress) - range;
+    const stride = Math.sin(time * speed * 0.36 + n);
+    const y = 210 + (n % 3) * 2;
+    c.save();
+    c.translate(Math.round(x), y);
+    c.scale(dir, 1);
+    R(c, -7, 0, 13, 2, "#48434c44");
+    for (const leg of [-1, 1]) {
+      const toe = leg * (2 + stride * 2);
+      line(c, leg * 2, -8, toe, -2, "#535666", 2);
+      R(c, toe, -1, 4, 2, "#494854");
+    }
+    c.translate(0, Math.round(Math.abs(stride)));
+    R(c, -4, -19, 8, variant === 2 ? 14 : 11, coats[variant]);
+    R(c, -3, -25, 6, 6, skin[variant]);
+    R(c, 2, -23, 2, 2, skin[variant]);
+    R(c, -4, -26, 7, 3, variant === 2 ? "#d2c4b3" : "#665b55");
+    if (variant === 1) R(c, -4, -26, 9, 2, "#697780");
+    if (variant === 0 || variant === 3) R(c, -6, -11, 5, 6, "#82715e");
+    line(c, 0, -17, -stride * 3, -11, coats[variant], 2);
+    R(c, -stride * 3, -10, 2, 2, skin[variant]);
+    c.restore();
+  }
+}
+function fishSprite(c, e) {
   c.save();
-  c.translate(Math.round(e.x), Math.round(e.y));
+  c.translate(Math.round(e.x), Math.round(e.y - e.z));
+  if (e.fishTime < 0) {
+    for (let i = 0; i < 2; i++) {
+      const r = 3 + ((0.65 + e.fishTime + i * 0.28) % 0.58) * 27;
+      c.strokeStyle = i ? "#dce9cf" : "#a6c1ba";
+      c.beginPath();
+      c.ellipse(0, 0, r, r / 4, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+  } else {
+    c.scale(e.face, 1);
+    c.rotate(
+      e.fishTime < 0.74
+        ? (e.fishTime - 0.37) * 1.8
+        : Math.sin(e.fishTime * 15) * 0.17,
+    );
+    poly(
+      c,
+      [
+        -14, -12, -5, -9, 2, -15, 5, -10, 10, -9, 15, -5, 12, -2, 4, 1, -5, -1,
+        -9, -5, -15, -2,
+      ],
+      INK,
+    );
+    poly(c, [-13, -10, -6, -7, -9, -5, -13, -4], "#d98764");
+    poly(c, [-7, -6, -2, -10, 7, -9, 13, -5, 8, -2, 0, -1, -5, -3], "#81bbb1");
+    R(c, -2, -4, 10, 2, "#e9d7ad");
+    R(c, 0, -12, 4, 3, "#e6a374");
+    R(c, 8, -8, 3, 3, "#fbe3b4");
+    R(c, 9, -8, 2, 2, INK);
+  }
+  c.restore();
+}
+function enemy(c, e, i) {
+  if (e.type === "fish") return fishSprite(c, e);
+  c.save();
+  c.translate(Math.round(e.x), Math.round(e.y - (e.z || 0)));
   c.scale(e.face, 1);
   if (e.hit > 0.08) c.filter = "brightness(1.65)";
   const boss = e.boss;
@@ -944,6 +1181,13 @@ function streetProp(c, o, time) {
     w = o.width,
     y = o.bottom,
     h = o.bottom - o.top;
+  if (o.kind === "landing") {
+    R(c, x, o.top - o.height, w, h, "#b3a99b");
+    R(c, x, y - o.height, w, o.height, "#80796f");
+    for (let j = 0; j < o.height; j += 4)
+      R(c, x, y - o.height + j, w, 1, "#e3d4bb");
+    return;
+  }
   if (o.kind === "rail") {
     for (let yy = o.top; yy <= y; yy += 10) {
       R(c, x - 2, yy, 15, 2, "#48454b");
@@ -1113,14 +1357,29 @@ function chargeBox(c, b, time) {
   R(c, x + 14, y - 17 - bob, 1, 5, "#fff1bd");
 }
 
-function comboAmp(c, a) {
+function healthStation(c, b) {
+  const x = b.x,
+    y = b.y,
+    tint = b.used ? "#9c9f99" : "#d8f0ca";
+  R(c, x - 11, y - 2, 22, 3, "#383e40");
+  R(c, x - 2, y - 20, 4, 18, "#6c7269");
+  R(c, x - 10, y - 33, 20, 19, INK);
+  R(c, x - 8, y - 31, 16, 15, b.used ? "#767b74" : "#416d59");
+  R(c, x - 2, y - 29, 4, 11, tint);
+  R(c, x - 6, y - 25, 12, 3, tint);
+}
+function comboAmp(c, a, connected) {
   const x = a.x,
     y = a.y;
   R(c, x - 19, y - 26, 37, 26, INK);
   R(c, x - 17, y - 24, 33, 21, "#54545a");
   R(c, x - 16, y - 23, 31, 4, "#c3ad8c");
   for (let i = 0; i < 5; i++) R(c, x - 14 + i * 4, y - 22, 2, 2, "#35343a");
-  R(c, x + 11, y - 22, 2, 2, "#e5ded5");
+  const lamp = connected ? "#a8fcc9" : "#f5d09a";
+  for (const jack of [8, 13]) {
+    R(c, x + jack - 1, y - 23, 4, 4, INK);
+    R(c, x + jack, y - 22, 2, 2, lamp);
+  }
   speaker(c, x - 8, y - 11, 7, "#8f877d");
   speaker(c, x + 7, y - 11, 7, "#8f877d");
   R(c, x - 13, y - 1, 4, 3, INK);
@@ -1136,14 +1395,18 @@ function arcs(c, x, y, dir, color, scale) {
     }
 }
 function effect(c, f) {
-  if (f.type === "charge-box") {
+  if (f.type === "charge-box" || f.type === "heal") {
     c.font = "bold 9px monospace";
     c.textAlign = "center";
     const y = Math.round(f.y - (0.95 - f.t) * 18);
     c.fillStyle = INK;
-    c.fillText("+" + f.amount + " ⚡", f.x + 1, y + 1);
+    c.fillText(
+      "+" + f.amount + (f.type === "heal" ? " ♥" : " ⚡"),
+      f.x + 1,
+      y + 1,
+    );
     c.fillStyle = "#ffecaf";
-    c.fillText("+" + f.amount + " ⚡", f.x, y);
+    c.fillText("+" + f.amount + (f.type === "heal" ? " ♥" : " ⚡"), f.x, y);
     c.textAlign = "left";
     return;
   }
@@ -1214,6 +1477,8 @@ export function renderGame(canvas, s, camera) {
   c.translate(-cam, 0);
   const visible = (o) =>
     o.x + (o.width || 18) >= cam - 16 && o.x <= cam + W + 16;
+  pedestrians(c, s.level, s.time, cam);
+  for (const b of s.health) if (visible(b)) healthStation(c, b);
   for (const o of LEVELS[s.level].terrain)
     if (visible(o)) streetProp(c, o, s.time);
   for (const b of s.boxes) if (visible(b)) chargeBox(c, b, s.time);
@@ -1240,7 +1505,30 @@ export function renderGame(canvas, s, camera) {
         2,
       );
     }
-    comboAmp(c, s.amp);
+    if (s.amp.targetX) {
+      const x = s.amp.targetX,
+        y = 246;
+      const on = s.amp.litUntil > s.time;
+      R(c, x - 2, y - 24, 4, 24, "#6a625b");
+      R(c, x - 9, y - 1, 18, 2, INK);
+      for (const [r, color] of [
+        [12, INK],
+        [10, on ? "#fff2b3" : "#cfb89b"],
+        [7, "#a2695f"],
+        [4, on ? "#fff5d4" : "#e5ceb2"],
+      ]) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(x, y - 24, r, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (on) arcs(c, x + 9, y - 24, 1, "#f3e6a5", 0.9);
+    }
+    comboAmp(
+      c,
+      s.amp,
+      s.players.some((p) => p.plugged),
+    );
   }
   for (const n of s.notes || [])
     arcs(
@@ -1252,6 +1540,7 @@ export function renderGame(canvas, s, camera) {
       1.12,
     );
   for (const actor of [...s.players, ...s.enemies]) {
+    if (actor.fishTime < 0) continue;
     c.fillStyle = "#25203755";
     c.beginPath();
     c.ellipse(actor.x, actor.y + 1, actor.boss ? 18 : 11, 3, 0, 0, Math.PI * 2);

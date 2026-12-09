@@ -11,6 +11,7 @@ import {
   queueInput,
   newGame,
   resetLevel,
+  LEVELS,
   tick,
 } from "./src/world.js";
 const root = fileURLToPath(new URL("./dist/", import.meta.url));
@@ -18,6 +19,7 @@ const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript",
   ".css": "text/css",
+  ".mp3": "audio/mpeg",
   ".woff2": "font/woff2",
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
@@ -131,7 +133,7 @@ wss.on("connection", (c) => {
     if (m.type === "create" && !c.room && Object.hasOwn(HEROES, m.hero)) {
       const r = {
         id: randomUUID(),
-        s: newGame(),
+        s: newGame(Number.isInteger(m.level) && LEVELS[m.level] ? m.level : 0),
         clients: new Set(),
         inputs: new Map(),
       };
