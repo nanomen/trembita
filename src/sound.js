@@ -89,6 +89,7 @@ export function tone(kind) {
     wave: [165, 0.16, "sawtooth"],
     impact: [92, 0.08, "square"],
     foe: [117, 0.11, "triangle"],
+    crash: [86, 0.24, "sawtooth"],
     hurt: [68, 0.1, "triangle"],
     break: [196, 0.14, "square"],
     dust: [222, 0.06, "triangle"],
@@ -108,7 +109,7 @@ export function tone(kind) {
     osc.type = f[2];
     osc.frequency.setValueAtTime(f[0] * ratio, t);
     osc.frequency.exponentialRampToValueAtTime(
-      f[0] * ratio * (kind === "hurt" ? 0.58 : 0.96),
+      f[0] * ratio * (kind === "hurt" || kind === "crash" ? 0.58 : 0.96),
       t + f[1],
     );
     env.gain.setValueAtTime(0.0001, t);

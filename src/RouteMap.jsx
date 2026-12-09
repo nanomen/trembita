@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { route, places, routePoint } from "./geography.js";
 export const mapLabels = [...route.landmarks, ...places];
-export const colors = ["#e5ded5", "#adc2c7", "#d4afa3"];
+export const colors = ["#e5ded5", "#adc2c7", "#d4afa3", "#edc987"];
 const bases = [];
 function mapBase(stage) {
   const landmarks = mapLabels;
@@ -120,7 +120,7 @@ export function RouteMap({ stage, players = [], compact = false }) {
       aria-label={
         compact
           ? "Положение на маршруте"
-          : "Карта маршрута с тремя участками и ориентирами"
+          : "Карта маршрута с четырьмя участками и ориентирами"
       }
     />
   );

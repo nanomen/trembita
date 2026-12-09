@@ -73,7 +73,11 @@ function Guide() {
             "X / K",
             "Суперудар при полном заряде: круговая «Полная трембита» или направленный «Перегруз»",
           ],
-          ["Пробел", "Прыжок через ограждения и звуковые волны"],
+          ["Пробел", "Прыжок на пеших уровнях"],
+          [
+            "↑ ↓ / → ←",
+            "Мотоцикл у школы едет сам. Вверх и вниз — смена полосы, вправо — газ, влево — тормоз. У босса можно остановиться и развернуться.",
+          ],
           [
             "C",
             "У комбика нажми C для подключения и первой волны. Удерживай для серии. Кабель снимается, когда отойдёшь.",
@@ -94,17 +98,14 @@ function Guide() {
     </>
   );
 }
-function Cards({ open, select }) {
+function Cards({ select }) {
   return (
     <section className="route-section">
       <div className="section-title">
         <div>
           <span className="section-rule" />
-          <h2>Выбор уровня</h2>
+          <h2>Уровни</h2>
         </div>
-        <button onClick={() => open(0)}>
-          Карта района <Icon name="arrow" size={16} />
-        </button>
       </div>
       <div className="cards">
         {LEVELS.map((l, i) => (
@@ -132,7 +133,7 @@ function Cards({ open, select }) {
     </section>
   );
 }
-function Landing({ start, duo, map, games }) {
+function Landing({ start, duo, games }) {
   return (
     <>
       <section className="cover">
@@ -166,7 +167,7 @@ function Landing({ start, duo, map, games }) {
           </div>
         </div>
       </section>
-      <Cards open={map} select={start} />
+      <Cards select={start} />
     </>
   );
 }
@@ -452,15 +453,6 @@ function App() {
           </button>
           <nav>
             <button
-              className={!panel ? "current" : ""}
-              onClick={() => {
-                setPanel(null);
-                if (state?.phase === "paused") send({ type: "resume" });
-              }}
-            >
-              Аркада
-            </button>
-            <button
               className={panel === "map" ? "current" : ""}
               onClick={() => headerNav("map")}
             >
@@ -561,7 +553,6 @@ function App() {
               setStartLevel(0);
               open("rooms");
             }}
-            map={map}
             games={games.length}
           />
         )}

@@ -202,31 +202,41 @@ export default function Game({
   const healing =
     player.hp < 100 &&
     state.health.some((b) => !b.used && Math.abs(player.x - b.x) < 62);
+  const moth = state.enemies.find((e) => e.type === "moth");
   const fish = state.enemies.some((e) => e.type === "fish");
   const action =
     showAmp && (boss || !state.locked)
       ? ampHelp
-      : healing
-        ? "Подойди к зелёному кресту · до +40 здоровья"
-        : fish
-          ? "Рябь на воде · рыбу можно ударить или обойти"
-          : nearbyBox
-            ? "Подбери бокс с молнией · +60 к суперудару"
-            : vinyl
-              ? "Винильщик бросает пластинку · смени линию или прыгни"
-              : state.locked
-                ? "Разберись с шумовой бандой"
-                : obstacle
-                  ? terrainHint[obstacle.kind]
-                  : landmark
-                    ? landmark.name
-                    : "Вперёд по маршруту";
+      : level.ride && obstacle
+        ? "Смени полосу · столкновение снимает треть здоровья"
+        : healing
+          ? "Подойди к зелёному кресту · до +40 здоровья"
+          : moth
+            ? moth.flight === "ground"
+              ? "Кассетная моль сложила крылья · бей гитарой"
+              : "Кассетная моль · отойди от метки и бей после посадки"
+            : fish
+              ? "Рябь на воде · рыбу можно ударить или обойти"
+              : nearbyBox
+                ? "Подбери бокс с молнией · +60 к суперудару"
+                : vinyl
+                  ? "Винильщик бросает пластинку · смени линию"
+                  : state.locked
+                    ? "Разберись с шумовой бандой"
+                    : obstacle
+                      ? terrainHint[obstacle.kind]
+                      : landmark
+                        ? landmark.name
+                        : level.ride
+                          ? "Мотозаезд · объезжай преграды"
+                          : "Вперёд по маршруту";
   return (
     <section className="live-game">
       <div className="live-top">
         <div>
           <span className="eyebrow">
-            УРОВЕНЬ 0{index + 1} / 03 · {section.name}
+            УРОВЕНЬ 0{index + 1} / {String(LEVELS.length).padStart(2, "0")} ·{" "}
+            {section.name}
           </span>
           <h2>{level.title}</h2>
         </div>
@@ -334,12 +344,14 @@ export default function Game({
             </h2>
             <p>
               {phase === "clear"
-                ? level.boss +
-                  " повержен. Дальше — " +
-                  LEVELS[index + 1]?.short +
-                  "."
+                ? index === 2
+                  ? "Глушитель повержен. После концерта Лехов зовут на бис к школе!"
+                  : level.boss +
+                    " повержен. Дальше — " +
+                    LEVELS[index + 1]?.short +
+                    "."
                 : phase === "won"
-                  ? "Глушитель повержен. Концерт на набережной начинается!"
+                  ? "Последний звонок стих. Лехи играют на бис!"
                   : phase === "lost"
                     ? "Попробуй ещё раз с начала этого уровня."
                     : state.players.length === 2
@@ -398,7 +410,7 @@ export default function Game({
           {touch("right", "→")}
         </div>
         <div>
-          {touch("jump", "Прыжок")}
+          {!level.ride && touch("jump", "Прыжок")}
           {touch("hit", "Удар")}
           {touch("chord", "Супер")}
           {showAmp &&

@@ -59,7 +59,7 @@ for (let level = 0; level < LEVELS.length; level++) {
       queueInput(inputs, p.id, { ...blank(), shoot: true });
     for (let i = 0; i < 1000 && s.phase === "playing"; i++)
       tick(s, inputs, 0.025);
-    assert.equal(s.phase, level === 2 ? "won" : "clear");
+    assert.equal(s.phase, level === LEVELS.length - 1 ? "won" : "clear");
   });
 }
 
@@ -93,4 +93,65 @@ test("Короткое нажатие перед приземлением даё
   assert.ok(p.z > 24);
   for (let i = 0; i < 60; i++) tick(s, keys, 0.025);
   assert.equal(p.z, 0);
+});
+
+test("Моль отмечает посадку, складывает крылья и снова взлетает", () => {
+  const s = newGame(),
+    hero = addPlayer(s, "one", "l"),
+    dt = 1 / 40;
+  s.wave = LEVELS[0].waves.findIndex((w) => w.foes.includes("moth"));
+  hero.x = LEVELS[0].waves[s.wave].x;
+  tick(s, new Map(), dt);
+  const moth = s.enemies[0];
+  assert.equal(moth.flight, "hover");
+  const phases = new Set(),
+    checked = new Set();
+  for (let i = 0; i < 260; i++) {
+    if (moth.flight === "dive" && !phases.has("dive")) {
+      const marker = { x: moth.landing.x, y: moth.landing.y };
+      hero.x += 45;
+      tick(s, new Map(), dt);
+      assert.deepEqual({ x: moth.landing.x, y: moth.landing.y }, marker);
+    }
+    phases.add(moth.flight);
+    if (!checked.has(moth.flight)) {
+      checked.add(moth.flight);
+      for (const attack of ["hit", "chord", "shoot"]) {
+        const copy = structuredClone(s),
+          e = copy.enemies[0],
+          p = copy.players[0];
+        Object.assign(p, {
+          x: e.x - 20,
+          y: e.y,
+          z: e.z,
+          charge: 100,
+          facing: 1,
+          plugged: true,
+        });
+        copy.amp = { x: p.x, y: p.y };
+        tick(copy, new Map([[p.id, { [attack]: true }]]), dt);
+        if (e.flight === "ground" || moth.flight === "ground")
+          assert.ok(e.hp < e.max);
+        else {
+          assert.equal(e.hp, e.max);
+          assert.equal(p.score, 0);
+        }
+      }
+    }
+    if (moth.flight === "hover" && phases.has("rise")) break;
+    tick(s, new Map(), dt);
+  }
+  assert.deepEqual([...phases], ["hover", "dive", "ground", "rise"]);
+  assert.equal(moth.flight, "hover");
+  assert.equal(hero.hp, 100);
+});
+
+test("Неудачная попытка переждать посадку моли отнимает 21 HP", () => {
+  const s = newGame(),
+    p = addPlayer(s, "one", "ch");
+  s.wave = LEVELS[0].waves.findIndex((w) => w.foes[0] === "moth");
+  p.x = LEVELS[0].waves[s.wave].x;
+  for (let i = 0; i < 115; i++) tick(s, new Map(), 1 / 40);
+  assert.equal(s.enemies[0].flight, "ground");
+  assert.equal(p.hp, 79);
 });

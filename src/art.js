@@ -1,3 +1,5 @@
+import { R, line, poly, rand } from "./pixel.js";
+import { schoolBlock, schoolFence, drawBusinesses } from "./districtScenery.js";
 import {
   route,
   places,
@@ -41,35 +43,17 @@ const palettes = [
     leaf: ["#213341", "#33494b", "#445950", "#627354"],
     walk: "#706777",
   },
+  {
+    sky: ["#43556f", "#8597ab", "#bfc7bf", "#edd5ac"],
+    haze: "#8e8991",
+    wall: "#a6a8aa",
+    lit: "#d0c7b5",
+    side: "#6e7982",
+    sea: "#647777",
+    leaf: ["#364b45", "#4c614e", "#71805a", "#929863"],
+    walk: "#817c80",
+  },
 ];
-function rand(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-const R = (c, x, y, w, h, color) => {
-  c.fillStyle = color;
-  c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-};
-function poly(c, coords, color) {
-  c.fillStyle = color;
-  c.beginPath();
-  for (let i = 0; i < coords.length; i += 2) {
-    if (!i) c.moveTo(coords[i], coords[i + 1]);
-    else c.lineTo(coords[i], coords[i + 1]);
-  }
-  c.closePath();
-  c.fill();
-}
-function line(c, x, y, xx, yy, col, width = 1) {
-  const count = Math.ceil(Math.max(Math.abs(x - xx), Math.abs(y - yy)));
-  for (let i = 0; i <= count; i++) {
-    const t = i / (count || 1);
-    R(c, x + (xx - x) * t, y + (yy - y) * t, width, width, col);
-  }
-}
 function architecture(i) {
   const stage = route.stages[i];
   return route.features
@@ -597,7 +581,7 @@ function decorateRoute(c, level, full) {
   });
 }
 
-function makeBackdrop(i) {
+function makeBackdrop(i, seed) {
   const p = palettes[i],
     canvas = document.createElement("canvas"),
     world = LEVELS[i].length;
@@ -691,7 +675,7 @@ function makeBackdrop(i) {
           }
       }
     }
-  if (i > 0) {
+  if (i === 1 || i === 2) {
     const bank = i === 1 ? 136 : 156;
     const water = c.createLinearGradient(0, bank, 0, 205);
     water.addColorStop(0, i === 1 ? "#a7afac" : "#99939c");
@@ -742,7 +726,7 @@ function makeBackdrop(i) {
   R(c, 0, 205, full, 77, p.walk);
   R(c, 0, 202, full, 3, "#e4ac92");
   R(c, 0, 206, full, 2, "#5d5364");
-  if (i !== 0) railing(c, 0, 188, full);
+  if (i === 1 || i === 2) railing(c, 0, 188, full);
   for (let x = 32; x < full; x += 150 + r() * 140) {
     if (i !== 1 || r() > 0.55)
       tree(c, x, 205, 26 + r() * 30, Math.floor(r() * 1e6), p);
@@ -797,6 +781,16 @@ function makeBackdrop(i) {
   R(c, 0, 275, full, 2, "#bd9b91");
   R(c, 0, 278, full, 4, "#484655");
   decorateRoute(c, LEVELS[i], full);
+  if (LEVELS[i].ride) schoolBlock(c, full);
+  drawBusinesses(
+    c,
+    LEVELS[i],
+    seed,
+    i === 2
+      ? [215, fountainX, 4080]
+      : route.landmarks.map((l) => worldAt(0, l.position)),
+  );
+
   if (i === 0) {
     for (const l of route.landmarks) {
       const x = Math.round(worldAt(i, l.position)),
@@ -872,7 +866,40 @@ function guitar(c, attack, sg) {
   R(c, 20, -8, 2, 1, "#f1ddbd");
   c.restore();
 }
-function musician(c, p, t) {
+function motorbike(c, paint, spin) {
+  for (const x of [-17, 18]) {
+    for (const [radius, col] of [
+      [8, INK],
+      [5, "#8d9aa1"],
+      [2, "#424657"],
+    ]) {
+      c.beginPath();
+      c.arc(x, -7, radius, 0, Math.PI * 2);
+      c.fillStyle = col;
+      c.fill();
+    }
+    line(c, x, -7, x + 3 * Math.cos(spin), -7 + 3 * Math.sin(spin), "#e5d8bd");
+  }
+  poly(
+    c,
+    [-21, -15, -12, -18, -4, -14, 8, -21, 14, -18, 9, -11, -1, -7, -11, -10],
+    INK,
+  );
+  poly(
+    c,
+    [-18, -15, -10, -16, -2, -12, 3, -15, 9, -15, 4, -10, -6, -10],
+    paint,
+  );
+  poly(c, [1, -17, 8, -21, 13, -19, 10, -15, 2, -14], paint);
+  R(c, -13, -19, 12, 3, INK);
+  R(c, -4, -12, 6, 4, "#909398");
+  line(c, 11, -20, 18, -7, "#c1b9ad", 2);
+  line(c, 8, -23, 14, -23, INK, 2);
+  R(c, 14, -20, 4, 3, "#ffdda0");
+  R(c, -21, -16, 4, 2, "#ed8159");
+  R(c, -18, -8, 15, 2, "#c4bdb0");
+}
+function musician(c, p, t, riding) {
   const left = p.hero === "ch",
     coat = left ? "#a94146" : "#298785",
     light = left ? "#e36855" : "#60beb3",
@@ -892,64 +919,75 @@ function musician(c, p, t) {
     c.globalAlpha = 0.65;
   }
   if (p.inv > 0.01 && Math.floor(p.inv * 10) % 2) c.globalAlpha = 0.6;
-  poly(
-    c,
-    [
-      -6,
-      -19,
-      2,
-      -18,
-      1,
-      -11,
-      -5 - stride,
-      -3,
-      -2 - stride,
-      -1,
-      -12 - stride,
-      -1,
-      -12 - stride,
-      -4,
-      -8,
-      -12,
-    ],
-    INK,
-  );
-  poly(
-    c,
-    [-5, -16, 0, -16, -2, -10, -7 - stride, -4, -10 - stride, -4],
-    left ? "#49526a" : "#54717e",
-  );
-  poly(
-    c,
-    [
-      0,
-      -19,
-      7,
-      -18,
-      7,
-      -11,
-      12 + stride,
-      -4,
-      15 + stride,
-      -2,
-      15 + stride,
-      0,
-      7 + stride,
-      0,
-      3,
-      -8,
-      -2,
-      -11,
-    ],
-    INK,
-  );
-  poly(
-    c,
-    [1, -17, 6, -17, 5, -12, 10 + stride, -5, 8 + stride, -4, 3, -11],
-    left ? "#3f485d" : "#618493",
-  );
-  R(c, -12 - stride, -1, 9, 1, "#99867c");
-  R(c, 8 + stride, -1, 7, 1, "#99867c");
+  if (riding) {
+    motorbike(c, left ? "#be5f50" : "#659ba5", p.step);
+    c.translate(0, 1 + (p.lean || 0));
+    poly(
+      c,
+      [-7, -20, 3, -20, 9, -15, 5, -8, 1, -9, 2, -14, -6, -14],
+      "#40495b",
+    );
+    R(c, 1, -9, 8, 3, INK);
+  } else {
+    poly(
+      c,
+      [
+        -6,
+        -19,
+        2,
+        -18,
+        1,
+        -11,
+        -5 - stride,
+        -3,
+        -2 - stride,
+        -1,
+        -12 - stride,
+        -1,
+        -12 - stride,
+        -4,
+        -8,
+        -12,
+      ],
+      INK,
+    );
+    poly(
+      c,
+      [-5, -16, 0, -16, -2, -10, -7 - stride, -4, -10 - stride, -4],
+      left ? "#49526a" : "#54717e",
+    );
+    poly(
+      c,
+      [
+        0,
+        -19,
+        7,
+        -18,
+        7,
+        -11,
+        12 + stride,
+        -4,
+        15 + stride,
+        -2,
+        15 + stride,
+        0,
+        7 + stride,
+        0,
+        3,
+        -8,
+        -2,
+        -11,
+      ],
+      INK,
+    );
+    poly(
+      c,
+      [1, -17, 6, -17, 5, -12, 10 + stride, -5, 8 + stride, -4, 3, -11],
+      left ? "#3f485d" : "#618493",
+    );
+    R(c, -12 - stride, -1, 9, 1, "#99867c");
+    R(c, 8 + stride, -1, 7, 1, "#99867c");
+  }
   c.translate(0, bob);
   poly(
     c,
@@ -1072,6 +1110,7 @@ function pedestrians(c, level, time, cam) {
   }
 }
 function fishSprite(c, e) {
+  if (e.fishTime < -0.65) return;
   c.save();
   c.translate(Math.round(e.x), Math.round(e.y - e.z));
   if (e.fishTime < 0) {
@@ -1106,8 +1145,67 @@ function fishSprite(c, e) {
   }
   c.restore();
 }
+function mothSprite(c, e) {
+  const perched = e.flight === "ground";
+  const flap = Math.round(Math.sin(e.step * 2) * 5);
+  c.save();
+  c.translate(Math.round(e.x), Math.round(e.y - e.z));
+  if (e.hit > 0.08) c.filter = "brightness(1.65)";
+  // The two coils are exposed when the tape wings fold on the path.
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    if (perched) {
+      poly(c, [3, -14, 8, -16, 13, -5, 12, -2, 5, -5], INK);
+      poly(c, [5, -13, 8, -14, 11, -5, 7, -7], "#a68eb4");
+      line(c, 4, -3, 8, 0, "#e8ce9c", 2);
+    } else {
+      poly(
+        c,
+        [
+          3,
+          -11,
+          11,
+          -21 - flap,
+          23,
+          -23 - flap,
+          21,
+          -13,
+          15,
+          -10,
+          19,
+          -7,
+          12,
+          -4,
+          4,
+          -6,
+        ],
+        INK,
+      );
+      poly(
+        c,
+        [5, -11, 12, -19 - flap, 21, -21 - flap, 18, -14, 11, -10],
+        "#b6a8d4",
+      );
+      poly(c, [6, -9, 12, -12, 15, -8, 11, -6], "#cf966d");
+      line(c, 12, -16 - flap, 17, -18 - flap, "#eae3cd", 2);
+    }
+    line(c, 2, -14, 6, -19, INK, 2);
+    R(c, 6, -20, 2, 2, "#eec88c");
+    c.restore();
+  }
+  R(c, -7, -14, 14, 10, INK);
+  R(c, -6, -13, 12, 7, perched ? "#f2bd73" : "#a58a9e");
+  for (const x of [-4, 2]) {
+    R(c, x, -11, 3, 3, INK);
+    R(c, x + 1, -10, 1, 1, "#f9e4b4");
+  }
+  R(c, -3, -5, 6, 2, "#c4a48b");
+  c.restore();
+}
 function enemy(c, e, i) {
   if (e.type === "fish") return fishSprite(c, e);
+  if (e.type === "moth") return mothSprite(c, e);
   c.save();
   c.translate(Math.round(e.x), Math.round(e.y - (e.z || 0)));
   c.scale(e.face, 1);
@@ -1122,6 +1220,30 @@ function enemy(c, e, i) {
   R(c, -12 - stride, -4, 8, 4, INK);
   R(c, 5 + stride, -4, 9, 4, INK);
   const glow = e.wind > 0 ? "#fff1a0" : boss ? "#ff6850" : "#ed935f";
+  if (boss && i === 3) {
+    poly(
+      c,
+      [
+        -17, -10, -13, -15, -12, -27, -7, -34, 7, -34, 12, -27, 13, -15, 17,
+        -10,
+      ],
+      INK,
+    );
+    poly(
+      c,
+      [-14, -12, -10, -16, -9, -26, -5, -31, 5, -31, 9, -26, 10, -16, 14, -12],
+      "#c69c61",
+    );
+    R(c, -12, -14, 24, 3, "#f4cb86");
+    R(c, -3, -10, 6, 5, "#875d4d");
+    R(c, -7, -24, 14, 5, INK);
+    R(c, -5, -23, 4, 2, glow);
+    R(c, 3, -23, 3, 2, glow);
+    R(c, -3, -38, 6, 5, INK);
+    R(c, -10, -29, 2, 7, "#fce8a8");
+    c.restore();
+    return;
+  }
   if (e.type === "vinyl") {
     const gold = e.wind > 0 ? "#ffe294" : "#c0a6c8";
     poly(c, [-13, -26, -9, -31, 8, -31, 13, -24, 10, -9, -10, -9], INK);
@@ -1181,6 +1303,27 @@ function streetProp(c, o, time) {
     w = o.width,
     y = o.bottom,
     h = o.bottom - o.top;
+  if (["cones", "roadblock", "tyres"].includes(o.kind)) {
+    for (let yy = o.top + 5; yy <= y; yy += 9) {
+      for (let xx = x + 4; xx < x + w; xx += 15) {
+        R(c, xx - 3, yy, 9, 2, "#34364566");
+        if (o.kind === "cones") {
+          poly(c, [xx - 4, yy, xx, yy - 10, xx + 4, yy], "#e59a55");
+          R(c, xx - 1, yy - 5, 3, 2, "#fff0cc");
+          R(c, xx - 5, yy, 11, 2, INK);
+        } else if (o.kind === "roadblock") {
+          R(c, xx - 2, yy - 8, 13, 6, "#d6d9cb");
+          line(c, xx - 1, yy - 4, xx + 3, yy - 8, "#b35748", 3);
+          R(c, xx, yy - 2, 2, 4, INK);
+        } else {
+          R(c, xx - 4, yy - 5, 12, 6, INK);
+          R(c, xx - 2, yy - 7, 9, 3, "#69737a");
+          R(c, xx, yy - 6, 5, 1, INK);
+        }
+      }
+    }
+    return;
+  }
   if (o.kind === "landing") {
     R(c, x, o.top - o.height, w, h, "#b3a99b");
     R(c, x, y - o.height, w, o.height, "#80796f");
@@ -1395,6 +1538,13 @@ function arcs(c, x, y, dir, color, scale) {
     }
 }
 function effect(c, f) {
+  if (f.type === "crash") {
+    const lift = (0.28 - f.t) * 38;
+    c.fillStyle = "#ffcc8b";
+    c.font = "bold 11px monospace";
+    c.fillText("−⅓ ♥", f.x - 12, f.y - 22 - lift);
+    return;
+  }
   if (f.type === "charge-box" || f.type === "heal") {
     c.font = "bold 9px monospace";
     c.textAlign = "center";
@@ -1470,13 +1620,23 @@ function effect(c, f) {
 export function renderGame(canvas, s, camera) {
   const c = canvas.getContext("2d");
   c.imageSmoothingEnabled = false;
-  cache[s.level] ??= makeBackdrop(s.level);
+  if (!cache[s.level] || cache[s.level].seed !== s.scenerySeed)
+    cache[s.level] = {
+      seed: s.scenerySeed,
+      canvas: makeBackdrop(s.level, s.scenerySeed),
+    };
   const cam = Math.round(camera);
-  c.drawImage(cache[s.level], cam, 0, W, H, 0, 0, W, H);
+  c.drawImage(cache[s.level].canvas, cam, 0, W, H, 0, 0, W, H);
   c.save();
   c.translate(-cam, 0);
   const visible = (o) =>
     o.x + (o.width || 18) >= cam - 16 && o.x <= cam + W + 16;
+  const riding = LEVELS[s.level].ride;
+  const behindFence = (e) => e.entrance?.fence && e.y < 201;
+  if (riding) {
+    for (const e of s.enemies) if (behindFence(e)) enemy(c, e, s.level);
+    schoolFence(c, cam, W);
+  }
   pedestrians(c, s.level, s.time, cam);
   for (const b of s.health) if (visible(b)) healthStation(c, b);
   for (const o of LEVELS[s.level].terrain)
@@ -1541,14 +1701,22 @@ export function renderGame(canvas, s, camera) {
     );
   for (const actor of [...s.players, ...s.enemies]) {
     if (actor.fishTime < 0) continue;
+    if (actor.flight === "dive" && actor.landing) {
+      const { x, y } = actor.landing;
+      c.strokeStyle = "#fad38d";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(x, y, 18, 6, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
     c.fillStyle = "#25203755";
     c.beginPath();
     c.ellipse(actor.x, actor.y + 1, actor.boss ? 18 : 11, 3, 0, 0, Math.PI * 2);
     c.fill();
   }
   for (const item of [...s.players, ...s.enemies].sort((a, b) => a.y - b.y)) {
-    if (item.hero) musician(c, item, s.time);
-    else enemy(c, item, s.level);
+    if (item.hero) musician(c, item, s.time, riding);
+    else if (!behindFence(item)) enemy(c, item, s.level);
   }
   for (const d of s.discs) {
     R(c, d.x - 7, d.y, 13, 2, "#35344355");
@@ -1558,11 +1726,11 @@ export function renderGame(canvas, s, camera) {
     R(c, d.x - d.dir * 12, d.y - 17, 4, 1, "#e0c3db");
   }
   for (const w of s.pulses) {
-    for (let z = 0; z < 8; z++)
+    for (let z = 0; z < (w.lane ? 4 : 8); z++)
       R(
         c,
         w.x + Math.sin(z * 1.8 + s.time * 14) * 3,
-        FAR + z * 6,
+        w.lane ? w.y - 8 + z * 5 : FAR + z * 6,
         3,
         5,
         "#f8bc78",

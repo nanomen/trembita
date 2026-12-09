@@ -113,7 +113,7 @@ test("Винильщик предупреждает о броске, пласт�
     target.y = d.y + (mode === "sidestep" ? 21 : 0);
     target.z = mode === "jump" ? 28 : 0;
     tick(copy, new Map(), dt);
-    assert.equal(target.hp, mode === "hit" ? 92 : 100);
+    assert.equal(target.hp, mode === "hit" ? 86 : 100);
   }
 });
 
@@ -129,7 +129,7 @@ test("Стычки идут одиночно или парами, рыбы по�
     }
     assert.equal(
       level.waves.some((w) => w.foes.includes("fish")),
-      index > 0,
+      index === 1 || index === 2,
     );
   });
 });
@@ -197,4 +197,37 @@ test("Засада начинается в нарисованных окнах �
   assert.ok(s.enemies.every((e) => e.y === 194 && e.z === 65));
   for (let n = 0; n < 57; n++) tick(s, new Map(), dt);
   assert.ok(s.enemies.every((e) => !e.entrance && e.y >= 222 && e.z === 0));
+});
+
+test("Две рыбы выскакивают из разных мест по очереди", () => {
+  const s = newGame(1),
+    p = addPlayer(s, "one", "l");
+  s.wave = LEVELS[1].waves.findIndex(
+    (w) => w.foes.filter((type) => type === "fish").length === 2,
+  );
+  p.x = LEVELS[1].waves[s.wave].x;
+  tick(s, new Map(), dt);
+  const [first, second] = s.enemies;
+  assert.ok(Math.abs(first.waterX - second.waterX) > 60);
+  for (let i = 0; i < 27; i++) tick(s, new Map(), dt);
+  assert.ok(first.z > 0 && second.fishTime < 0 && second.z === 0);
+  for (let i = 0; i < 36; i++) tick(s, new Map(), dt);
+  assert.ok(second.z > 0 && first.fishTime > second.fishTime);
+  for (let i = 0; i < 100; i++) tick(s, new Map(), dt);
+  assert.ok(!s.locked);
+});
+
+test("Винильщик быстро меняет дистанцию и переходит на линию игрока", () => {
+  const s = newGame(1),
+    p = addPlayer(s, "one", "ch");
+  p.x = LEVELS[1].waves[0].x;
+  tick(s, new Map(), dt);
+  const e = s.enemies[0];
+  for (const distance of [185, 55]) {
+    Object.assign(e, { x: p.x + distance, y: p.y - 20, cd: 2, wind: 0 });
+    for (let i = 0; i < 8; i++) tick(s, new Map(), dt);
+    const moved = e.x - p.x - distance;
+    assert.ok(distance > 150 ? moved < -15 : moved > 15);
+    assert.ok(e.y > p.y - 10);
+  }
 });
