@@ -1,4 +1,6 @@
-import { LEVELS, speakerPhase } from "./levels.js";
+import { LEVELS, SCHOOL, speakerPhase } from "./levels.js";
+import { bossTick } from "./bosses.js";
+import { walkingDogs, dogsTick } from "./dogs.js";
 export { LEVELS };
 export const HEROES = {
   ch: {
@@ -54,16 +56,23 @@ export function addPlayer(s, id, hero) {
     charge: 40,
     stumble: 0,
     score: 0,
+    riding: !!LEVELS[s.level].ride && (friend?.riding ?? true),
   };
   s.players.push(p);
   return p;
 }
 export function newGame(level = 0) {
+  const scenerySeed = Math.floor(Math.random() * 0x7fffffff);
   return {
     level,
     round: 0,
     phase: "playing",
-    scenerySeed: Math.floor(Math.random() * 0x7fffffff),
+    scenerySeed,
+    dogs: walkingDogs(level, LEVELS[level].length, scenerySeed),
+    boats: [],
+    waterShots: [],
+    nextFish: 1.2,
+    fishSide: 1,
     players: [],
     enemies: [],
     pulses: [],
@@ -75,7 +84,7 @@ export function newGame(level = 0) {
     fx: [],
     wave: 0,
     locked: false,
-    lockX: 0,
+    lockX: LEVELS[level].length - 15,
     time: 0,
     uid: 0,
     kills: 0,
@@ -98,7 +107,7 @@ function spark(s, x, y, type, dir = 1) {
 function foe(s, type, x, y, extra = {}) {
   const boss = type === "boss";
   const hp = boss
-    ? 170 + s.level * 38
+    ? 208 + s.level * 38
     : type === "fish"
       ? 15
       : type === "amp"
@@ -119,6 +128,7 @@ function foe(s, type, x, y, extra = {}) {
     hit: 0,
     step: 0,
     boss,
+    ...(boss && { move: "chase", timer: 0.85, z: 0, calls: 0 }),
     ...extra,
     ...(type === "moth" && { flight: "hover", z: 52 }),
   });
@@ -127,13 +137,8 @@ function spawnWave(s) {
   const level = LEVELS[s.level],
     encounter = level.waves[s.wave];
   const final = s.wave === level.waves.length - 1;
-  s.locked = final || !level.ride;
-  s.lockX = final ? level.length - 15 : encounter.x + 264;
+  s.locked = final;
   if (final) {
-    if (level.ride) {
-      s.enemies.length = 0;
-      s.discs.length = 0;
-    }
     s.amp = { x: encounter.x + 3, y: 234 };
     foe(s, "boss", level.length - 72, 246);
   } else {
@@ -141,12 +146,15 @@ function spawnWave(s) {
       if (type === "fish") {
         const second = i > 0 && encounter.foes[i - 1] === "fish";
         const x = encounter.x + (second ? -22 : 72);
-        foe(s, type, x, 174, {
-          fishTime: second ? -1.55 : -0.65,
-          waterX: x,
-          waterY: 174,
-          z: 0,
-        });
+        spawnFish(s, x, second ? 1.45 : 0.55);
+        return;
+      }
+      if (encounter.boat) {
+        const dir = encounter.boat,
+          x = encounter.x - dir * 170;
+        const boat = { id: ++s.uid, x, y: 176, dir, age: 0 };
+        s.boats.push(boat);
+        foe(s, type, x, boat.y - 7, { boatId: boat.id, z: 0 });
         return;
       }
       if (encounter.overFence) {
@@ -196,7 +204,8 @@ function damage(s, p, e, amount, force, gain) {
   }
 }
 function canHit(e) {
-  if (e.type === "fish") return e.fishTime >= 0;
+  if (e.boatId) return false;
+  if (e.type === "fish") return e.fishTime >= 0 || e.hopping;
   if (e.type === "moth") return e.flight === "ground";
   return true;
 }
@@ -289,7 +298,7 @@ function notesTick(s, dt) {
         Math.abs(e.x - n.x) < 20 &&
         Math.abs(e.y - n.y) < (e.boss ? 35 : 24) &&
         canHit(e) &&
-        Math.abs(n.z - (e.z || 0)) < (e.boss ? 64 : 39),
+        Math.abs(n.z - (e.z || 0)) < 39,
     );
     if (e) {
       damage(s, p, e, 23, 8, 7);
@@ -402,11 +411,10 @@ function walkTick(s, p, k, dt) {
 function rideTick(s, p, k, dt) {
   const turn = Number(!!k.down) - Number(!!k.up);
   const gear = Number(!!k.right) - Number(!!k.left);
-  // At the boss the rider can stop at the amp and turn around on the forecourt.
-  const wanted = s.locked ? gear * 116 : gear > 0 ? 184 : gear < 0 ? 62 : 122;
+  const wanted = gear > 0 ? 184 : gear < 0 ? 62 : 122;
   p.speed ??= 122;
   p.speed += limit(wanted - p.speed, -450 * dt, 375 * dt);
-  p.facing = s.locked && gear ? gear : s.locked ? p.facing : 1;
+  p.facing = 1;
   p.lean = turn;
   const oldX = p.x;
   p.x = partyX(s, p, p.x + p.speed * dt);
@@ -439,9 +447,14 @@ function playerTick(s, p, k, dt) {
     p.plugged = false;
     return;
   }
-  const level = LEVELS[s.level];
-  if (level.ride) rideTick(s, p, k, dt);
+  if (p.riding && p.x < SCHOOL.parking) rideTick(s, p, k, dt);
   else walkTick(s, p, k, dt);
+  if (p.riding && p.x >= SCHOOL.parking) {
+    p.riding = false;
+    p.speed = 0;
+    p.lean = 0;
+    spark(s, p.x, p.y, "dust");
+  }
   if (!p.hp) {
     p.plugged = false;
     return;
@@ -499,6 +512,7 @@ function vinylTick(s, e, p, dt) {
 function discsTick(s, dt) {
   for (const d of s.discs) {
     d.x += d.dir * 163 * dt;
+    d.y += (d.vy || 0) * dt;
     d.t -= dt;
     for (const p of s.players) {
       if (
@@ -515,34 +529,150 @@ function discsTick(s, dt) {
   }
   s.discs = s.discs.filter((d) => d.t > 0);
 }
+function spawnFish(s, x, delay, extra = {}) {
+  foe(s, "fish", x, 174, {
+    waterX: x,
+    waterY: 174,
+    fishTime: -delay,
+    z: 0,
+    ...extra,
+  });
+}
+function shorelineTick(s, front, dt) {
+  const shore = LEVELS[s.level].shore;
+  if (!shore || s.locked || front < shore[0] || front > shore[1]) return;
+  s.nextFish -= dt;
+  if (s.nextFish > 0) return;
+  // Extra jumps keep quiet stretches active, including when the player stops.
+  const nearby = s.enemies.filter(
+    (e) => e.type === "fish" && Math.abs(e.x - front) < 190,
+  );
+  if (nearby.length >= 2 || s.enemies.filter((e) => e.extraFish).length >= 3)
+    return;
+  const x = limit(front + s.fishSide * 100, shore[0], shore[1]);
+  spawnFish(s, x, 0.52, { extraFish: true });
+  s.fishSide *= -1;
+  s.nextFish = 1.65;
+}
+function boatsTick(s, dt) {
+  for (const b of s.boats) {
+    b.age += dt;
+    b.x += b.dir * 132 * dt;
+    const rider = s.enemies.find((e) => e.boatId === b.id);
+    if (!rider) continue;
+    rider.x = b.x - b.dir * 8;
+    rider.y = b.y - 7;
+    rider.face = b.dir;
+    if (b.age < 1.45) continue;
+    const targets = s.players.filter((p) => p.hp > 0);
+    const p = targets.reduce((a, q) =>
+      Math.abs(a.x - rider.x) < Math.abs(q.x - rider.x) ? a : q,
+    );
+    delete rider.boatId;
+    rider.entrance = {
+      boat: true,
+      x: rider.x,
+      y: rider.y,
+      time: 0,
+      landX: limit(p.x, rider.x - 150, rider.x + 150),
+      landY: p.y,
+    };
+    rider.face = p.x < rider.x ? -1 : 1;
+    spark(s, rider.x, rider.y, "splash");
+  }
+  s.boats = s.boats.filter((b) => b.age < 6);
+}
+function waterShotsTick(s, dt) {
+  for (const shot of s.waterShots) {
+    shot.t += dt;
+    const f = Math.min(1, shot.t / 0.54);
+    shot.x = shot.fromX + (shot.toX - shot.fromX) * f;
+    shot.y = shot.fromY + (shot.toY - shot.fromY) * f;
+    shot.z = (1 - f) * shot.fromZ + f * 7 + 7 * 4 * f * (1 - f);
+    const p = s.players.find(
+      (p) =>
+        p.hp > 0 &&
+        Math.abs(p.x - shot.x) < 11 &&
+        Math.abs(p.y - shot.y) < 9 &&
+        shot.z >= p.z - 1 &&
+        shot.z <= p.z + 28,
+    );
+    if (p) wound(s, p, 8, shot.toX < shot.fromX ? -1 : 1);
+    if (p || f === 1) {
+      shot.done = true;
+      spark(s, shot.x, shot.y - shot.z, "splash");
+    }
+  }
+  s.waterShots = s.waterShots.filter((w) => !w.done);
+}
 function fishTick(s, e, target, dt) {
   const previous = e.fishTime;
   e.fishTime += dt;
   if (e.fishTime < 0) return;
   if (previous < 0) {
-    e.landX = limit(
-      target.x + (target.moving ? target.facing * 48 : 0),
-      e.waterX - 125,
-      e.waterX + 125,
-    );
+    e.aimX = target.x;
+    e.aimY = target.y;
+    const lead = target.moving ? target.facing * 44 : 0;
+    const standOff =
+      e.extraFish && !e.hopping ? Math.sign(e.waterX - target.x) * 48 : 0;
+    e.landX = limit(target.x + lead + standOff, e.waterX - 155, e.waterX + 155);
     e.landY = target.y;
-    e.face = e.landX < e.waterX ? -1 : 1;
-    spark(s, e.waterX, e.waterY, "splash");
+    e.face = target.x < e.waterX ? -1 : 1;
+    e.bit = false;
+    spark(s, e.waterX, e.waterY, e.hopping ? "dust" : "splash");
   }
-  const t = e.fishTime;
-  if (t >= 2.15) {
-    spark(s, e.waterX, e.waterY, "splash");
-    e.hp = 0;
-    return;
-  }
-  const diving = t > 1.45;
-  const travel = diving ? 1 - (t - 1.45) / 0.7 : Math.min(1, t / 0.74);
+  const t = e.fishTime,
+    shore = LEVELS[s.level].shore;
+  const diving = t > 1.35 && !e.hopping;
+  const travel = diving
+    ? Math.max(0, 1 - (t - 1.35) / 0.6)
+    : Math.min(1, t / 0.74);
   e.x = e.waterX + (e.landX - e.waterX) * travel;
   e.y = e.waterY + (e.landY - e.waterY) * travel;
   e.z =
     travel === 1
-      ? 4 * Math.abs(Math.sin((t - 0.74) * 14))
-      : 4 * travel * (1 - travel) * 45;
+      ? 3 * Math.abs(Math.sin((t - 0.74) * 14))
+      : 4 * travel * (1 - travel) * (e.hopping ? 32 : 45);
+  if (previous < 0.38 && t >= 0.38 && Math.abs(e.aimX - e.x) < 195) {
+    const x = e.x + e.face * 13,
+      y = e.y,
+      z = e.z + 6;
+    s.waterShots.push({
+      id: ++s.uid,
+      x,
+      y,
+      z,
+      fromX: x,
+      fromY: y,
+      fromZ: z,
+      toX: e.aimX,
+      toY: e.aimY,
+      t: 0,
+    });
+    spark(s, x, y - z, "spit", e.face);
+  }
+  if (
+    !e.hopping &&
+    travel === 1 &&
+    (target.x < shore[0] || target.x > shore[1])
+  )
+    e.hopping = true;
+  if ((e.hopping && t >= 1) || (!e.hopping && t >= 1.95)) {
+    if (!e.hopping) {
+      spark(s, e.x, e.y, "splash");
+      // Resurface nearer the escaping guitarist after swimming below the bank.
+      e.x = limit(
+        e.x + limit(target.x + e.face * 65 - e.x, -280, 280),
+        shore[0],
+        shore[1],
+      );
+    }
+    e.waterX = e.x;
+    e.waterY = e.y;
+    e.z = 0;
+    e.fishTime = e.hopping ? -0.12 : -0.55;
+    return;
+  }
   if (diving) e.face = e.waterX < e.landX ? -1 : 1;
   if (e.bit || diving || travel < 0.72) return;
   for (const p of s.players) {
@@ -618,6 +748,25 @@ function enemyTick(s, e, dt) {
   );
   e.hit = Math.max(0, e.hit - dt);
   e.cd -= dt;
+  if (e.boatId) return;
+  if (e.boss) return bossTick(s, e, p, dt, { foe, spark, wound });
+  if (e.entrance?.boat) {
+    const a = e.entrance;
+    a.time += dt;
+    const t = Math.min(1, a.time / 0.9);
+    e.x = a.x + (a.landX - a.x) * t;
+    e.y = a.y + (a.landY - a.y) * t;
+    e.z = 4 * t * (1 - t) * 53;
+    if (t === 1) {
+      delete e.entrance;
+      spark(s, e.x, e.y, "dust");
+      for (const q of candidates)
+        if (Math.abs(q.x - e.x) < 19 && Math.abs(q.y - e.y) < 10 && q.z < 14)
+          wound(s, q, 10, e.face);
+      e.cd = 0.55;
+    }
+    return;
+  }
   if (e.entrance) {
     const a = e.entrance;
     a.time += dt;
@@ -632,6 +781,12 @@ function enemyTick(s, e, dt) {
     }
     return;
   }
+  if (
+    e.type !== "fish" &&
+    (!e.flight || e.flight === "hover") &&
+    Math.abs(p.x - e.x) > 245
+  )
+    e.x += Math.sign(p.x - e.x) * (p.riding ? 135 : 82) * dt;
   if (e.type === "moth") return mothTick(s, e, p, dt);
   if (e.type === "fish") return fishTick(s, e, p, dt);
   if (e.type === "vinyl") {
@@ -641,26 +796,11 @@ function enemyTick(s, e, dt) {
   if (e.wind > 0) {
     e.wind -= dt;
     if (e.wind <= 0) {
-      if (e.boss && s.level !== 0) {
-        for (const dir of [-1, 1])
-          s.pulses.push({
-            id: ++s.uid,
-            x: e.x,
-            y: e.y,
-            dir,
-            lane: !!LEVELS[s.level].ride,
-            t: s.level === 2 ? 1.6 : 1.15,
-          });
-      }
       for (const q of candidates)
-        if (
-          Math.abs(q.x - e.x) < (e.boss ? 57 : 34) &&
-          Math.abs(q.y - e.y) < 22 &&
-          q.z < 22
-        )
-          wound(s, q, e.boss ? 14 : 7, e.face);
+        if (Math.abs(q.x - e.x) < 34 && Math.abs(q.y - e.y) < 22 && q.z < 22)
+          wound(s, q, 7, e.face);
       spark(s, e.x + 15 * e.face, e.y - 20, "foe", e.face);
-      e.cd = e.boss ? 1.05 : 1.35;
+      e.cd = 1.35;
     }
     return;
   }
@@ -668,16 +808,11 @@ function enemyTick(s, e, dt) {
   const dx = p.x - e.x,
     dy = p.y - e.y;
   e.face = dx < 0 ? -1 : 1;
-  const speed = e.boss ? 58 + s.level * 4 : e.type === "amp" ? 45 : 65;
+  const speed = e.type === "amp" ? 45 : 65;
   if (Math.abs(dx) > 23) e.x += Math.sign(dx) * speed * dt;
   if (Math.abs(dy) > 4) e.y += Math.sign(dy) * Math.min(Math.abs(dy), 44 * dt);
   e.step += dt * 8;
-  if (
-    e.cd <= 0 &&
-    Math.abs(dx) < (e.boss && s.level > 0 ? 105 : 31) &&
-    Math.abs(dy) < 19
-  )
-    e.wind = e.boss ? 0.53 : 0.34;
+  if (e.cd <= 0 && Math.abs(dx) < 31 && Math.abs(dy) < 19) e.wind = 0.34;
 }
 export function tick(s, inputs, dt) {
   if (s.phase !== "playing") return;
@@ -699,13 +834,13 @@ export function tick(s, inputs, dt) {
     front >= level.waves[s.wave].x
   )
     spawnWave(s);
-  if (level.ride && !s.locked) {
-    const rear = Math.min(...s.players.filter((p) => p.hp > 0).map((p) => p.x));
-    s.enemies = s.enemies.filter((e) => e.x >= rear - 210);
-  }
+  shorelineTick(s, front, dt);
+  boatsTick(s, dt);
+  dogsTick(s, dt, wound, spark);
   notesTick(s, dt);
   for (const e of s.enemies) enemyTick(s, e, dt);
   discsTick(s, dt);
+  waterShotsTick(s, dt);
   for (const w of s.pulses) {
     w.t -= dt;
     w.x += w.dir * (s.level === 2 ? 185 : 150) * dt;
@@ -720,7 +855,7 @@ export function tick(s, inputs, dt) {
   s.pulses = s.pulses.filter((w) => w.t > 0);
   s.fx = s.fx.filter((f) => (f.t -= dt) > 0);
   s.enemies = s.enemies.filter((e) => e.hp > 0);
-  if (s.locked && !s.enemies.length) {
+  if (s.locked && !s.enemies.some((e) => e.boss)) {
     s.locked = false;
     if (s.wave === level.waves.length)
       s.phase = s.level === LEVELS.length - 1 ? "won" : "clear";

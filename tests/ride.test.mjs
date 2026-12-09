@@ -35,7 +35,7 @@ test("Есть свободный объезд каждой преграды, г
   inputs.set(p.id, { left: true });
   for (let i = 0; i < 16; i++) tick(s, inputs, dt);
   assert.ok(p.speed < 80 && p.speed > 0);
-  for (const o of road) {
+  for (const o of road.filter((o) => !o.height)) {
     p.x = o.x - 16;
     const lane = o.top <= 222 ? 265 : 222;
     p.y = lane;
@@ -66,7 +66,7 @@ test("Зачистка улицы не лечит героя", () => {
   p.x = LEVELS[0].waves[0].x;
   p.hp = 51;
   tick(s, new Map(), dt);
-  assert.ok(s.locked);
+  assert.equal(s.locked, false);
   for (const e of s.enemies) e.hp = 0;
   tick(s, new Map(), dt);
   assert.ok(!s.locked);

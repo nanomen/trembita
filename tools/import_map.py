@@ -108,7 +108,7 @@ def import_map(files):
                     map_features.append({'id':'r'+rid+'-'+ring[0],'kind':kind,'points':points+[points[0]]})
     priority={'park':0,'water':1,'building':2,'road':3}
     map_features.sort(key=lambda f:priority[f['kind']])
-    labels = [('34321753','Школа № 2087, корпус 4','Батайский проезд, 45'),
+    labels = [('34321753','школа 1147','Батайский проезд, 45'),
               ('34321751','Новочеркасский бульвар, 36','Новочеркасский бульвар, 36'),
               ('157167703','Маршала Голованова, 13','улица Маршала Голованова, 13')]
     landmarks = []

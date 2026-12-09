@@ -57,8 +57,19 @@ for (let level = 0; level < LEVELS.length; level++) {
     );
     for (const p of s.players)
       queueInput(inputs, p.id, { ...blank(), shoot: true });
-    for (let i = 0; i < 1000 && s.phase === "playing"; i++)
+    for (let i = 0; i < 1000 && s.phase === "playing"; i++) {
+      const boss = s.enemies.find((e) => e.boss);
+      for (const p of s.players) {
+        const turn = Math.sign(boss.x - p.x);
+        queueInput(inputs, p.id, {
+          ...blank(),
+          shoot: true,
+          left: turn < 0 && p.facing > 0,
+          right: turn > 0 && p.facing < 0,
+        });
+      }
       tick(s, inputs, 0.025);
+    }
     assert.equal(s.phase, level === LEVELS.length - 1 ? "won" : "clear");
   });
 }

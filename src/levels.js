@@ -11,6 +11,8 @@ const prop = (kind, x, width, top, bottom, height = 0) => ({
   height,
 });
 
+export const SCHOOL = { parking: 1425, door: 1575, hall: 3250 };
+
 export const LEVELS = [
   {
     title: "Улица Маршала Голованова",
@@ -67,6 +69,7 @@ export const LEVELS = [
     boss: "Плёночник",
     asset: "ponds",
     length: 4650,
+    shore: [150, 4300],
     health: [box(1120, 245), box(2485, 246), box(4210, 250)],
     sections: [
       { x: 0, name: "Аллея у воды", scene: "shore" },
@@ -116,6 +119,7 @@ export const LEVELS = [
     boss: "Глушитель",
     asset: "park",
     length: 5100,
+    shore: [3180, 4349],
     health: [box(1180, 245), box(2740, 246), box(4730, 248)],
     sections: [
       { x: 0, name: "Вход в парк", scene: "parkGate" },
@@ -133,11 +137,11 @@ export const LEVELS = [
       encounter(2310, "vinyl", "moth"),
       encounter(2650, "flank", "amp"),
       encounter(2990, "tape"),
-      encounter(3220, "fish"),
+      { ...encounter(3220, "fish", "tape"), boat: -1 },
       encounter(3420, "fish", "fish"),
-      encounter(3710, "flank", "fish"),
+      { ...encounter(3710, "amp", "fish"), boat: 1 },
       encounter(3900, "fish", "moth"),
-      encounter(4070, "fish", "vinyl"),
+      { ...encounter(4070, "fish", "vinyl"), boat: 1 },
       encounter(4260, "fish", "fish"),
       encounter(4440, "tape", "amp"),
       encounter(4840, "boss"),
@@ -164,16 +168,17 @@ export const LEVELS = [
     ],
   },
   {
-    title: "Школа № 2087, корпус 4",
-    short: "Школьный двор",
+    title: "школа 1147",
+    short: "школа 1147",
     boss: "Последний звонок",
     asset: "school",
     ride: true,
     length: 4280,
     sections: [
       { x: 0, name: "Батайский проезд", scene: "schoolStreet" },
-      { x: 1280, name: "Вдоль школьного корпуса", scene: "schoolFront" },
-      { x: 3020, name: "Площадка на бис", scene: "schoolEncore" },
+      { x: 1180, name: "Вход в школу", scene: "schoolFront" },
+      { x: SCHOOL.door, name: "Школьный коридор", scene: "schoolCorridor" },
+      { x: SCHOOL.hall, name: "Актовый зал", scene: "schoolHall" },
     ],
     waves: [
       fenceWave(245, "tape"),
@@ -181,12 +186,12 @@ export const LEVELS = [
       fenceWave(860, "tape", "amp"),
       encounter(1185, "moth"),
       fenceWave(1510, "tape", "vinyl"),
-      fenceWave(1840, "amp"),
+      encounter(1840, "amp"),
       encounter(2170, "moth", "tape"),
-      fenceWave(2505, "vinyl", "amp"),
-      fenceWave(2830, "tape", "tape"),
+      encounter(2505, "vinyl", "amp"),
+      encounter(2830, "tape", "tape"),
       encounter(3150, "moth", "vinyl"),
-      fenceWave(3470, "amp", "vinyl"),
+      encounter(3470, "amp", "vinyl"),
       fenceWave(3760, "tape", "amp"),
       encounter(4020, "boss"),
     ],
@@ -194,14 +199,8 @@ export const LEVELS = [
       prop("cones", 445, 36, 216, 246),
       prop("roadblock", 755, 34, 245, 271),
       prop("tyres", 1090, 39, 216, 240),
-      prop("cones", 1440, 45, 241, 271),
-      prop("roadblock", 1770, 33, 216, 247),
-      prop("tyres", 2130, 38, 245, 271),
-      prop("cones", 2470, 45, 216, 242),
-      prop("roadblock", 2805, 34, 242, 271),
-      prop("tyres", 3160, 38, 216, 247),
-      prop("roadblock", 3550, 36, 245, 271),
-      prop("cones", 3790, 40, 216, 241),
+      prop("case", 2190, 34, 213, 237, 19),
+      prop("case", 2870, 32, 248, 270, 19),
     ],
     health: [box(1065, 254), box(2320, 234), box(3865, 252)],
     boxes: [

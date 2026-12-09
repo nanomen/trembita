@@ -1,5 +1,12 @@
+import { walkerPosition, dogOwner } from "./dogs.js";
 import { R, line, poly, rand } from "./pixel.js";
-import { schoolBlock, schoolFence, drawBusinesses } from "./districtScenery.js";
+import {
+  schoolBlock,
+  schoolFence,
+  schoolRooms,
+  students,
+  drawBusinesses,
+} from "./districtScenery.js";
 import {
   route,
   places,
@@ -9,7 +16,7 @@ import {
 } from "./geography.js";
 const fountainX = places.find((p) => p.key === "fountain").x;
 import { H, W, FAR, NEAR, LEVELS, limit } from "./world.js";
-import { speakerPhase } from "./levels.js";
+import { SCHOOL, speakerPhase } from "./levels.js";
 export { route };
 const INK = "#17192d";
 const palettes = [
@@ -587,7 +594,8 @@ function makeBackdrop(i, seed) {
     world = LEVELS[i].length;
   canvas.width = world + W;
   canvas.height = H;
-  const c = canvas.getContext("2d");
+  let c = canvas.getContext("2d"),
+    bankFront;
   c.imageSmoothingEnabled = false;
   const full = canvas.width,
     r = rand(5821 + i * 33);
@@ -723,6 +731,13 @@ function makeBackdrop(i, seed) {
     R(c, 0, 184, full, 2, "#a39895");
     for (let j = 0; j < full; j += 48) R(c, j, 190, 17, 1, "#d0b596");
   }
+  if (i === 2) {
+    bankFront = document.createElement("canvas");
+    bankFront.width = full;
+    bankFront.height = H;
+    c = bankFront.getContext("2d");
+    c.imageSmoothingEnabled = false;
+  }
   R(c, 0, 205, full, 77, p.walk);
   R(c, 0, 202, full, 3, "#e4ac92");
   R(c, 0, 206, full, 2, "#5d5364");
@@ -796,7 +811,7 @@ function makeBackdrop(i, seed) {
       const x = Math.round(worldAt(i, l.position)),
         text =
           l.id === "34321753"
-            ? "ШКОЛА 2087 · КОРПУС 4"
+            ? "школа 1147"
             : l.id === "34321751"
               ? "НОВОЧЕРКАССКИЙ Б-Р, 36"
               : "МАРШАЛА ГОЛОВАНОВА, 13";
@@ -810,7 +825,8 @@ function makeBackdrop(i, seed) {
       c.fillText(text, Math.round(x - width / 2 + 3), 192);
     }
   }
-  return canvas;
+  if (LEVELS[i].ride) schoolRooms(c, full);
+  return { canvas, bankFront };
 }
 const cache = [];
 function guitar(c, attack, sg) {
@@ -1070,9 +1086,9 @@ function speaker(c, x, y, r, col) {
   poly(c, pts(r - 2), col);
   R(c, x - 2, y - 2, 4, 4, "#171e30");
 }
-// Walkers stay on the footpath above the fighting lane. The shared level clock
-// gives both clients the same pedestrians without adding NPCs to combat state.
-function pedestrians(c, level, time, cam) {
+function pedestrians(c, s, cam) {
+  const level = s.level,
+    time = s.time;
   const coats = ["#a78578", "#879799", "#88788b", "#afa083"];
   const skin = ["#e2bfa1", "#c99b79", "#b88766", "#d9ad89"];
   const first = Math.max(0, Math.floor((cam - 190) / 235));
@@ -1080,14 +1096,19 @@ function pedestrians(c, level, time, cam) {
   for (let n = first; n <= last; n++) {
     const variant = (n * 3 + level) % 4;
     const center = 119 + n * 235;
-    if (center > LEVELS[level].length - 90) break;
-    const range = 70 + ((n * 13) % 37);
-    const speed = 10 + ((n * 7 + level) % 8);
-    const progress = (time * speed + n * 73 + level * 35) % (range * 4);
-    const dir = progress < range * 2 ? 1 : -1;
-    const x = center + (dir === 1 ? progress : range * 4 - progress) - range;
-    const stride = Math.sin(time * speed * 0.36 + n);
-    const y = 210 + (n % 3) * 2;
+    if (
+      center > LEVELS[level].length - 90 ||
+      (LEVELS[level].ride && center > SCHOOL.door - 120)
+    )
+      break;
+    const dog = s.dogs.find((d) => d.walker === n);
+    const { x, y, dir, stride } = dog
+      ? dogOwner(level, dog, time)
+      : walkerPosition(level, n, time);
+    if (dog?.mode === "walk" && Number.isFinite(dog.x)) {
+      line(c, x + dir * 2, y - 10, (x + dog.x) / 2, y - 5, "#57464a");
+      line(c, (x + dog.x) / 2, y - 5, dog.x, dog.y - 7, "#57464a");
+    }
     c.save();
     c.translate(Math.round(x), y);
     c.scale(dir, 1);
@@ -1109,11 +1130,71 @@ function pedestrians(c, level, time, cam) {
     c.restore();
   }
 }
+function dogSprite(c, d, time) {
+  c.save();
+  const running = d.mode === "rush" || d.mode === "return";
+  const stride =
+    Math.sin(time * (running ? 20 : 9) + d.walker) * (running ? 4 : 2);
+  c.translate(Math.round(d.x), Math.round(d.y));
+  c.scale(d.dir, 1);
+  R(c, -10, 0, 21, 2, "#302d3b55");
+  const coat = d.walker % 2 ? "#b98058" : "#c19b77";
+  for (const leg of [-1, 1]) {
+    line(c, leg * 5, -5, leg * (6 + stride), -1, INK, 2);
+    line(c, leg * 3, -5, leg * (4 - stride), -1, coat, 2);
+  }
+  poly(
+    c,
+    [
+      -8, -9, -4, -11, 4, -9, 7, -14, 9, -16, 11, -12, 15, -10, 14, -7, 9, -7,
+      6, -3, -6, -4, -9, -7, -13, -11, -13, -14,
+    ],
+    INK,
+  );
+  poly(
+    c,
+    [-7, -8, -3, -10, 4, -8, 7, -12, 10, -12, 13, -10, 10, -9, 6, -5, -5, -5],
+    coat,
+  );
+  R(c, 5, -10, 2, 4, "#a03e48");
+  R(c, 10, -12, 2, 1, "#fcf2dc");
+  if (d.mode === "bark") {
+    R(c, 16, -18, 2, 4, "#fff0a9");
+    R(c, 16, -12, 2, 2, "#fff0a9");
+  }
+  c.restore();
+}
+function motorboat(c, b, time, rider) {
+  c.save();
+  c.translate(Math.round(b.x), Math.round(b.y + Math.sin(time * 9)));
+  c.scale(b.dir, 1);
+  for (let n = 0; n < 6; n++) {
+    const d = (time * 66 + n * 9) % 55;
+    R(c, -32 - d, 1 + (n % 3), 16 - d * 0.18, 1, "#c8e4e1");
+  }
+  R(c, -31, -8, 7, 10, INK);
+  R(c, -30, -7, 5, 5, "#758397");
+  poly(c, [-31, -8, 17, -8, 37, -13, 30, -3, 19, 2, -24, 2], INK);
+  poly(c, [-29, -7, 17, -7, 34, -11, 28, -4, 17, -1, -24, -1], "#cbdbe0");
+  poly(c, [-26, -4, 16, -4, 30, -8, 27, -5, 16, -2, -23, -2], "#a54251");
+  poly(c, [3, -8, 7, -20, 16, -20, 22, -9], INK);
+  poly(c, [6, -10, 9, -18, 15, -18, 19, -10], "#84b7c8");
+  line(c, -21, -9, -21, -14, "#adc3c9");
+  line(c, -21, -14, 0, -14, "#adc3c9");
+  if (rider) {
+    c.save();
+    c.translate(-8, -7);
+    c.scale(0.73, 0.73);
+    enemy(c, { ...rider, x: 0, y: 0, face: 1 }, 2);
+    c.restore();
+  }
+  c.restore();
+}
 function fishSprite(c, e) {
   if (e.fishTime < -0.65) return;
   c.save();
   c.translate(Math.round(e.x), Math.round(e.y - e.z));
-  if (e.fishTime < 0) {
+  if (e.fishTime < 0 && !e.hopping) {
     for (let i = 0; i < 2; i++) {
       const r = 3 + ((0.65 + e.fishTime + i * 0.28) % 0.58) * 27;
       c.strokeStyle = i ? "#dce9cf" : "#a6c1ba";
@@ -1142,6 +1223,11 @@ function fishSprite(c, e) {
     R(c, 0, -12, 4, 3, "#e6a374");
     R(c, 8, -8, 3, 3, "#fbe3b4");
     R(c, 9, -8, 2, 2, INK);
+    if (e.fishTime >= 0 && e.fishTime < 0.38) {
+      const size = 2 + Math.floor(8 * e.fishTime);
+      R(c, 11, -6, size + 2, 4, "#3798b7");
+      R(c, 13, -6, size, 2, "#ddffff");
+    }
   }
   c.restore();
 }
@@ -1209,6 +1295,8 @@ function enemy(c, e, i) {
   c.save();
   c.translate(Math.round(e.x), Math.round(e.y - (e.z || 0)));
   c.scale(e.face, 1);
+  if (e.move === "crouch") c.scale(1.12, 0.76);
+  if (e.move === "dash" || e.move === "rev") c.transform(1, 0, -0.24, 1, 0, 0);
   if (e.hit > 0.08) c.filter = "brightness(1.65)";
   const boss = e.boss;
   const tape = e.type === "tape" || (boss && i === 1),
@@ -1564,13 +1652,15 @@ function effect(c, f) {
     x = f.x,
     y = f.y;
   const col =
-    f.type === "hurt"
-      ? "#ff765c"
-      : f.type === "wave"
-        ? "#80ffdc"
-        : f.type === "foe"
-          ? "#fc937d"
-          : "#ffe48b";
+    f.type === "spit" || f.type === "splash"
+      ? "#b8edf3"
+      : f.type === "hurt"
+        ? "#ff765c"
+        : f.type === "wave"
+          ? "#80ffdc"
+          : f.type === "foe"
+            ? "#fc937d"
+            : "#ffe48b";
   if (f.type === "super-ch") {
     for (let j = 0; j < 80; j++) {
       const ang = (j * Math.PI) / 40;
@@ -1617,27 +1707,105 @@ function effect(c, f) {
     c.fillText("♪", x + f.dir * frac * 19, y - 5 - frac * 12);
   }
 }
-export function renderGame(canvas, s, camera) {
+function concert(c, t) {
+  for (let n = 0; n < 4; n++) {
+    const x = 64 + 166 * n,
+      swing = Math.sin(t * 1.4 + n) * 48;
+    poly(
+      c,
+      [x - 3, 34, x + 4, 34, x + 65 + swing, 228, x - 62 + swing, 228],
+      ["#8ddffb28", "#eb9ca72e", "#a693db32", "#ffc28328"][n],
+    );
+  }
+  for (const [i, hero] of ["ch", "l"].entries()) {
+    const beat = (t * 2.13 + i * 0.5) % 1;
+    musician(
+      c,
+      {
+        hero,
+        hp: 100,
+        x: 245 + i * 145,
+        y: 213,
+        z: beat < 0.3 ? Math.sin((beat / 0.3) * Math.PI) * 3 : 0,
+        moving: true,
+        step: t * 6,
+        facing: i ? -1 : 1,
+        attack: 0.1 + 0.09 * Math.sin(t * 11 + i),
+      },
+      t,
+      false,
+    );
+  }
+  for (let i = 0; i < 30; i++) {
+    const x = 6 + i * 22,
+      y = 259 + (i % 3) * 8 + Math.sin(t * 6 + i) * 2;
+    const color = ["#283345", "#344456", "#453b50"][i % 3];
+    R(c, x - 6, y - 5, 11, 11, color);
+    R(c, x - 9, y + 6, 19, 25, color);
+    line(
+      c,
+      x - 7,
+      y + 9,
+      x - 13,
+      y - 4 - Math.max(0, Math.sin(t * 4 + i)) * 8,
+      color,
+      3,
+    );
+  }
+}
+export function renderGame(canvas, s, camera, concertTime = 0) {
   const c = canvas.getContext("2d");
   c.imageSmoothingEnabled = false;
   if (!cache[s.level] || cache[s.level].seed !== s.scenerySeed)
     cache[s.level] = {
       seed: s.scenerySeed,
-      canvas: makeBackdrop(s.level, s.scenerySeed),
+      ...makeBackdrop(s.level, s.scenerySeed),
     };
-  const cam = Math.round(camera);
+  const cam =
+    s.phase === "won" ? LEVELS[s.level].length - W : Math.round(camera);
   c.drawImage(cache[s.level].canvas, cam, 0, W, H, 0, 0, W, H);
+  if (s.phase === "won") {
+    concert(c, concertTime);
+    return;
+  }
   c.save();
   c.translate(-cam, 0);
   const visible = (o) =>
     o.x + (o.width || 18) >= cam - 16 && o.x <= cam + W + 16;
+  const frontLayer = cache[s.level].bankFront;
+  if (frontLayer) {
+    const [start, end] = LEVELS[s.level].shore;
+    c.save();
+    c.beginPath();
+    c.rect(start, 0, end - start, H);
+    c.clip();
+    for (const b of s.boats)
+      motorboat(
+        c,
+        b,
+        s.time,
+        s.enemies.find((e) => e.boatId === b.id),
+      );
+    c.restore();
+    c.drawImage(frontLayer, cam, 0, W, H, cam, 0, W, H);
+  }
   const riding = LEVELS[s.level].ride;
   const behindFence = (e) => e.entrance?.fence && e.y < 201;
   if (riding) {
     for (const e of s.enemies) if (behindFence(e)) enemy(c, e, s.level);
     schoolFence(c, cam, W);
   }
-  pedestrians(c, s.level, s.time, cam);
+  pedestrians(c, s, cam);
+  if (riding) {
+    students(c, cam, s.time);
+    for (const [i, p] of s.players.entries())
+      if (!p.riding) {
+        c.save();
+        c.translate(SCHOOL.parking - i * 28, 218 + i * 4);
+        motorbike(c, i ? "#be5f50" : "#659ba5", 0);
+        c.restore();
+      }
+  }
   for (const b of s.health) if (visible(b)) healthStation(c, b);
   for (const o of LEVELS[s.level].terrain)
     if (visible(o)) streetProp(c, o, s.time);
@@ -1700,7 +1868,24 @@ export function renderGame(canvas, s, camera) {
       1.12,
     );
   for (const actor of [...s.players, ...s.enemies]) {
-    if (actor.fishTime < 0) continue;
+    if (actor.boatId || (actor.fishTime < 0 && !actor.hopping)) continue;
+    if ((actor.boss && actor.landing) || actor.entrance?.boat) {
+      const a = actor.landing ?? actor.entrance;
+      const x = a.landX ?? a.x,
+        y = a.landY ?? a.y;
+      c.strokeStyle = "#ffb175";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(x, y, 21, 6, 0, 0, Math.PI * 2);
+      c.stroke();
+      R(c, x - 4, y, 9, 1, "#fff1be");
+    }
+    if (actor.move === "rev") {
+      const x = Math.min(actor.x, actor.dashEnd);
+      R(c, x, actor.y - 7, Math.abs(actor.dashEnd - actor.x), 14, "#db87504d");
+      for (let j = x; j < x + Math.abs(actor.dashEnd - actor.x); j += 16)
+        R(c, j, actor.y, 8, 2, "#ffca91");
+    }
     if (actor.flight === "dive" && actor.landing) {
       const { x, y } = actor.landing;
       c.strokeStyle = "#fad38d";
@@ -1714,9 +1899,24 @@ export function renderGame(canvas, s, camera) {
     c.ellipse(actor.x, actor.y + 1, actor.boss ? 18 : 11, 3, 0, 0, Math.PI * 2);
     c.fill();
   }
-  for (const item of [...s.players, ...s.enemies].sort((a, b) => a.y - b.y)) {
-    if (item.hero) musician(c, item, s.time, riding);
-    else if (!behindFence(item)) enemy(c, item, s.level);
+  for (const item of [
+    ...s.players,
+    ...s.enemies,
+    ...s.dogs.filter((d) => Number.isFinite(d.x) && visible(d)),
+  ].sort((a, b) => a.y - b.y)) {
+    if (item.hero) musician(c, item, s.time, item.riding);
+    else if (item.walker != null) dogSprite(c, item, s.time);
+    else if (!item.boatId && !behindFence(item)) enemy(c, item, s.level);
+  }
+  for (const w of s.waterShots) {
+    const y = w.y - w.z;
+    const trailX = (w.toX - w.fromX) * 0.075,
+      trailY = (w.toY - w.fromY + w.fromZ - 7) * 0.075;
+    R(c, w.x - 4, w.y, 9, 2, "#28465c68");
+    line(c, w.x - trailX * 1.9, y - trailY * 1.9, w.x, y, "#76d9ef", 2);
+    R(c, w.x - 4, y - 3, 8, 6, "#257591");
+    R(c, w.x - 3, y - 2, 6, 4, "#8fe5f9");
+    R(c, w.x - 2, y - 2, 3, 2, "#edffff");
   }
   for (const d of s.discs) {
     R(c, d.x - 7, d.y, 13, 2, "#35344355");

@@ -108,8 +108,7 @@ export function MapPanel({ initial = 0, state }) {
               {landmarks.map((l, i) => (
                 <span key={l.name}>
                   <b>{i + 1}</b> {l.name}
-                  {i === 0 && " · " + l.address}
-                  {l.floors && " · " + l.floors + " эт."}
+                  {i !== 0 && l.floors && " · " + l.floors + " эт."}
                 </span>
               ))}
             </div>

@@ -1,5 +1,5 @@
 import route from "../data/route.json" with { type: "json" };
-import { LEVELS } from "./levels.js";
+import { LEVELS, SCHOOL } from "./levels.js";
 export { route };
 const limit = (v, a, b) => Math.max(a, Math.min(b, v));
 export const worldAt = (level, fraction) =>
@@ -15,7 +15,10 @@ const distances = route.stages.map(({ path }) => {
 export function routePoint(level, x) {
   const line = route.stages[level].path,
     marks = distances[level];
-  const d = progressAt(level, x) * marks.at(-1);
+  const progress = LEVELS[level].ride
+    ? limit((x - 100) / (SCHOOL.door - 100), 0, 1)
+    : progressAt(level, x);
+  const d = progress * marks.at(-1);
   const i = marks.findIndex((n) => n >= d);
   if (i <= 0) return line[0];
   const t = (d - marks[i - 1]) / (marks[i] - marks[i - 1]);

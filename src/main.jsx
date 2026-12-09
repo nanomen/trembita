@@ -9,6 +9,7 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./style.css";
 import Icon from "./Icons.jsx";
 import Game from "./Game.jsx";
+import Piano from "./Piano.jsx";
 import { MapPanel } from "./Map.jsx";
 import { Voice } from "./voice.js";
 import { enable, unlock, tone, playMusic, pauseMusic } from "./sound.js";
@@ -73,10 +74,10 @@ function Guide() {
             "X / K",
             "Суперудар при полном заряде: круговая «Полная трембита» или направленный «Перегруз»",
           ],
-          ["Пробел", "Прыжок на пеших уровнях"],
+          ["Пробел", "Прыжок пешком"],
           [
             "↑ ↓ / → ←",
-            "Мотоцикл у школы едет сам. Вверх и вниз — смена полосы, вправо — газ, влево — тормоз. У босса можно остановиться и развернуться.",
+            "Мотоцикл у школы едет сам. Вверх и вниз — смена полосы, вправо — газ, влево — тормоз. У школьного входа герой оставляет мотоцикл и идёт пешком.",
           ],
           [
             "C",
@@ -133,7 +134,7 @@ function Cards({ select }) {
     </section>
   );
 }
-function Landing({ start, duo, games }) {
+function Landing({ start, duo, games, concert }) {
   return (
     <>
       <section className="cover">
@@ -168,6 +169,9 @@ function Landing({ start, duo, games }) {
         </div>
       </section>
       <Cards select={start} />
+      <button className="bonus-entry secondary" onClick={concert}>
+        <Icon name="music" size={17} /> Бонус · Концерт на пианино
+      </button>
     </>
   );
 }
@@ -244,12 +248,13 @@ function App() {
     }
   });
   const phase = state?.phase;
+  const onStage = phase === "won" && panel !== "concert";
   useEffect(() => {
     try {
       localStorage.setItem("lekhi-music", music ? "on" : "off");
     } catch {}
     function sync() {
-      if (phase === "playing" && !document.hidden) {
+      if ((phase === "playing" || onStage) && !document.hidden) {
         unlock();
         if (music) {
           playMusic();
@@ -264,7 +269,7 @@ function App() {
       document.removeEventListener("visibilitychange", sync);
       pauseMusic();
     };
-  }, [phase, music]);
+  }, [phase, music, onStage]);
   const [local, setLocal] = useState(false),
     sock = useRef(null),
     localGame = useRef(null),
@@ -540,11 +545,13 @@ function App() {
               voiceAction={() => vc.current.toggle()}
               listen={() => vc.current.play()}
               openMap={() => headerNav("map")}
+              openConcert={() => open("concert")}
               offline={local}
             />
           </>
         ) : (
           <Landing
+            concert={() => open("concert")}
             start={(i) => {
               setStartLevel(i);
               open("pick");
@@ -556,18 +563,14 @@ function App() {
             games={games.length}
           />
         )}
-        <footer>
-          <button onClick={() => headerNav("map")}>
-            Карта и источники <Icon name="external" size={12} />
-          </button>
-        </footer>
       </main>
       {panel && (
         <Modal
           close={() => setPanel(null)}
-          wide={panel === "map"}
+          wide={panel === "map" || panel === "concert"}
           title={
             {
+              concert: "Концерт в актовом зале",
               map: "Карта района",
               guide: "Управление",
               pick: "Выбор гитариста",
@@ -576,7 +579,9 @@ function App() {
             }[panel]
           }
         >
-          {panel === "map" ? (
+          {panel === "concert" ? (
+            <Piano />
+          ) : panel === "map" ? (
             <MapPanel initial={mapStage} state={state} />
           ) : panel === "guide" ? (
             <Guide />

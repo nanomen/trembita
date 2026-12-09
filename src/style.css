@@ -75,9 +75,6 @@ nav,
 .eyebrow,
 .primary,
 .secondary,
-footer,
-footer span,
-footer button,
 .game-buttons,
 .live-top,
 .live-strip,
@@ -321,15 +318,6 @@ kbd {
   margin: 0;
   letter-spacing: -0.8px;
 }
-footer button {
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-}
-footer button:hover {
-  color: var(--text);
-}
 .cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -399,22 +387,6 @@ footer button:hover {
   color: var(--text);
 }
 .card-2 .eyebrow {
-  color: var(--text);
-}
-footer {
-  margin-top: 25px;
-  padding: 16px 0 2px;
-  border-top: 1px solid #28384b;
-  justify-content: space-between;
-  color: var(--text);
-  font-size: 11px;
-}
-footer span {
-  gap: 6px;
-}
-footer button {
-  font-size: 11px;
-  font-weight: 400;
   color: var(--text);
 }
 dialog {
@@ -1284,4 +1256,120 @@ dialog h2,
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.bonus-entry {
+  margin-top: 12px;
+}
+.concert-result {
+  padding: 14px 16px;
+  background: #111e30;
+  color: white;
+}
+.concert-result h2,
+.concert-result p {
+  margin: 4px 0 10px;
+}
+.piano {
+  margin: auto;
+  max-width: 620px;
+  color: white;
+}
+.piano h2 {
+  margin: 4px 0 8px;
+}
+.piano p {
+  margin: 0 0 12px;
+}
+.piano-status,
+.piano-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.piano-status {
+  font: 500 13px var(--mono);
+  padding: 8px 0;
+}
+.piano-roll {
+  height: clamp(110px, 29vh, 230px);
+  position: relative;
+  overflow: hidden;
+  border-bottom: 3px solid #83caf5;
+  background: repeating-linear-gradient(
+    to right,
+    #152638 0,
+    #152638 calc(16.6667% - 1px),
+    #32465b calc(16.6667% - 1px),
+    #32465b 16.6667%
+  );
+}
+.piano-roll i {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 12.5%;
+  text-align: center;
+  background: #a4d8f6;
+  border-radius: 4px;
+  color: #0c2032;
+  font: 700 12px var(--display);
+  padding: 2px 0;
+}
+.piano-roll .accidental {
+  background: #e6a6bc;
+}
+.piano-roll output {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  color: white;
+  background: #182431;
+  padding: 3px 6px;
+  font: 700 12px var(--display);
+}
+.piano-keys {
+  position: relative;
+  height: clamp(75px, 14vh, 105px);
+  isolation: isolate;
+  touch-action: manipulation;
+  user-select: none;
+}
+.piano-keys button {
+  position: absolute;
+  top: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  transform: translateX(-50%);
+  padding: 0 0 7px;
+  border: 1px solid #324356;
+  border-top: 0;
+  border-radius: 0 0 5px 5px;
+  font: 700 13px var(--display);
+  opacity: 1;
+  touch-action: manipulation;
+}
+.piano-keys .white {
+  width: 16.6667%;
+  height: 100%;
+  color: #172536;
+  background: linear-gradient(#d7e2ea, #f7fbff 76%, #c2d4e2);
+}
+.piano-keys .black {
+  width: 9%;
+  height: 61%;
+  z-index: 1;
+  color: #f2f7ff;
+  background: linear-gradient(#192634, #2c3c50 80%, #101824);
+  font-size: 10px;
+}
+.piano-keys button.pressed {
+  background: #81c9f2;
+  color: #0b1a28;
+}
+.piano-actions {
+  min-height: 52px;
+  margin-top: 6px;
+  flex-wrap: wrap;
 }

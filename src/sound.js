@@ -85,6 +85,9 @@ export function tone(kind) {
     "charge-box": [659.25, 0.21, "triangle"],
     vinyl: [440, 0.1, "sine"],
     heal: [523.25, 0.26, "triangle"],
+    spit: [680, 0.09, "sine"],
+    bark: [142, 0.12, "sawtooth"],
+    rally: [247, 0.16, "square"],
     splash: [100, 0.19, "triangle"],
     wave: [165, 0.16, "sawtooth"],
     impact: [92, 0.08, "square"],
@@ -125,5 +128,30 @@ export function tone(kind) {
     };
     osc.start(t);
     osc.stop(t + f[1] + 0.01);
+  }
+}
+
+export function pianoNote(midi) {
+  if (!enabled || !audio || document.hidden) return;
+  const t = audio.currentTime,
+    frequency = 440 * 2 ** ((midi - 69) / 12);
+  for (const [factor, volume, decay] of [
+    [1, 0.19, 0.47],
+    [2, 0.07, 0.24],
+    [3, 0.025, 0.13],
+  ]) {
+    const osc = audio.createOscillator(),
+      g = audio.createGain();
+    osc.frequency.value = frequency * factor;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volume, t + 0.007);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    osc.connect(g).connect(audio.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      g.disconnect();
+    };
+    osc.start(t);
+    osc.stop(t + decay + 0.01);
   }
 }

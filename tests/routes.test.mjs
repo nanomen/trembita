@@ -134,9 +134,10 @@ test("Стычки идут одиночно или парами, рыбы по�
   });
 });
 
-test("Рыба предупреждает, прыгает, один раз кусает и уходит под воду", () => {
+test("Рыба выдаёт себя рябью, атакует и после промаха возвращается за героем", () => {
   const base = newGame(1);
   const hero = addPlayer(base, "one", "ch");
+  base.nextFish = 99;
   base.wave = LEVELS[1].waves.findIndex(
     (w) => w.foes.length === 1 && w.foes[0] === "fish",
   );
@@ -155,8 +156,8 @@ test("Рыба предупреждает, прыгает, один раз ку�
       p.x -= 28;
       keys.set(p.id, { hit: true });
     }
-    for (let n = 0; n < 100; n++) tick(s, keys, dt);
-    assert.equal(s.enemies.length, 0);
+    for (let n = 0; n < 73; n++) tick(s, keys, dt);
+    assert.equal(s.enemies.length, mode === "attack" ? 0 : 1);
     assert.equal(s.locked, false);
     assert.equal(s.kills, mode === "attack" ? 1 : 0);
     assert.equal(p.hp, mode === "stay" ? 92 : 100);
