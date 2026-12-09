@@ -338,7 +338,7 @@ kbd {
     background 0.15s,
     border-color 0.15s;
 }
-.route-card:hover {
+.route-card:enabled:hover {
   background: #172536;
   border-color: #817770;
 }

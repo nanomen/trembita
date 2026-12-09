@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LEVELS, newGame, addPlayer, tick, resetLevel } from "../src/world.js";
+import {
+  LEVELS,
+  newGame,
+  addPlayer,
+  tick,
+  resetLevel,
+  changeCampaignRound,
+} from "../src/world.js";
 import { SCHOOL, sectionAt } from "../src/levels.js";
 import {
   beatSeconds,
@@ -214,4 +221,46 @@ test("Концерт укладывается в полминуты, все но
     assert.equal(judgeNote(n.midi, n.time, hits), -1);
   }
   assert.equal(judgeNote(64, beatSeconds, new Set()), -1);
+});
+
+test("Кампания переходит дальше только после босса и полностью сбрасывается при новом прохождении", () => {
+  const s = newGame();
+  const p = addPlayer(s, "one", "l");
+  addPlayer(s, "two", "ch");
+  assert.equal(s.level, 0);
+  p.score = 1200;
+  p.charge = 100;
+  p.hp = 8;
+  let current = s;
+  for (let level = 0; level < LEVELS.length; level++) {
+    assert.equal(current.level, level);
+    for (const action of ["next", "restart", "retry"])
+      assert.equal(changeCampaignRound(current, action), current);
+    current.phase = "lost";
+    assert.equal(changeCampaignRound(current, "next"), current);
+    assert.equal(changeCampaignRound(current, "retry").level, level);
+    if (level === LEVELS.length - 1) break;
+    current.phase = "clear";
+    current = changeCampaignRound(current, "next");
+    assert.equal(current.players[0].score, 1200);
+  }
+  current.phase = "won";
+  current.kills = 9;
+  current.boxes.length = 0;
+  const fresh = changeCampaignRound(current, "restart");
+  assert.equal(fresh.level, 0);
+  assert.equal(fresh.phase, "playing");
+  assert.equal(fresh.round, current.round + 1);
+  assert.equal(fresh.time, 0);
+  assert.equal(fresh.kills, 0);
+  assert.equal(fresh.wave, 0);
+  assert.deepEqual(fresh.boxes, LEVELS[0].boxes);
+  assert.deepEqual(
+    fresh.players.map((p) => [p.id, p.hero, p.hp, p.score, p.charge]),
+    [
+      ["one", "l", 100, 0, 40],
+      ["two", "ch", 100, 0, 40],
+    ],
+  );
+  assert.equal(changeCampaignRound(fresh, "restart"), fresh);
 });

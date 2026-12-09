@@ -18,7 +18,7 @@ import {
   LEVELS,
   newGame,
   addPlayer,
-  resetLevel,
+  changeCampaignRound,
   queueInput,
   tick,
 } from "./world.js";
@@ -63,7 +63,7 @@ function Guide() {
     </>
   );
 }
-function Cards({ select }) {
+function Cards({ start }) {
   return (
     <section className="route-section">
       <div className="section-title">
@@ -77,8 +77,14 @@ function Cards({ select }) {
           <button
             className={"route-card card-" + i}
             key={l.asset}
-            aria-label={"Играть · " + l.title}
-            onClick={() => select(i)}
+            disabled={i !== 0}
+            aria-label={
+              i === 0
+                ? "Играть · " + l.title
+                : l.title + " · после уровня 0" + i
+            }
+            title={i === 0 ? undefined : "После уровня 0" + i}
+            onClick={start}
           >
             <div
               className="thumb"
@@ -90,7 +96,7 @@ function Cards({ select }) {
               <small>Босс · {l.boss}</small>
             </div>
             <span className="card-arrow">
-              <Icon name="arrow" size={13} />
+              <Icon name={i === 0 ? "arrow" : "lock"} size={13} />
             </span>
           </button>
         ))}
@@ -119,7 +125,7 @@ function Landing({ start, duo, games }) {
             выходят на улицу вернуть району звук.
           </p>
           <div className="actions">
-            <button className="primary" onClick={() => start(0)}>
+            <button className="primary" onClick={start}>
               <Icon name="play" size={16} />
               Начать игру
             </button>
@@ -132,16 +138,16 @@ function Landing({ start, duo, games }) {
           </div>
         </div>
       </section>
-      <Cards select={start} />
+      <Cards start={start} />
     </>
   );
 }
-function CharacterSelect({ hero, setHero, start, duo, level }) {
+function CharacterSelect({ hero, setHero, start, duo }) {
   return (
     <>
       <span className="eyebrow">
         <Icon name="guitar" size={15} />{" "}
-        {duo ? "Партия для двоих" : LEVELS[level].title}
+        {duo ? "Партия для двоих" : LEVELS[0].title}
       </span>
       <h2>Выбери гитариста</h2>
       <div className="heroes">
@@ -183,7 +189,6 @@ function CharacterSelect({ hero, setHero, start, duo, level }) {
 function App() {
   const [panel, setPanel] = useState(null),
     [mapStage, setMapStage] = useState(0),
-    [startLevel, setStartLevel] = useState(0),
     [hero, setHero] = useState("ch");
   const [net, setNet] = useState("connecting"),
     [games, setGames] = useState([]),
@@ -250,11 +255,8 @@ function App() {
       if (m.type === "input") queueInput(localKeys.current, "local", m.keys);
       if (m.type === "pause" && g.phase === "playing") g.phase = "paused";
       if (m.type === "resume" && g.phase === "paused") g.phase = "playing";
-      if (m.type === "next" && g.phase === "clear")
-        localGame.current = resetLevel(g, g.level + 1);
-      if (m.type === "retry" && g.phase === "lost")
-        localGame.current = resetLevel(g, g.level);
       if (m.type !== "input") {
+        localGame.current = changeCampaignRound(g, m.type);
         localKeys.current.clear();
         setState(structuredClone(localGame.current));
       }
@@ -360,10 +362,10 @@ function App() {
     vc.current?.unlock();
     setNotice("");
     if (!__SOLO_ONLY__ && sock.current?.readyState === WebSocket.OPEN) {
-      send({ type: "create", hero, level: startLevel });
+      send({ type: "create", hero });
       return;
     }
-    const g = newGame(startLevel);
+    const g = newGame();
     addPlayer(g, "local", hero);
     localGame.current = g;
     localKeys.current = new Map();
@@ -519,14 +521,8 @@ function App() {
           </>
         ) : (
           <Landing
-            start={(i) => {
-              setStartLevel(i);
-              open("pick");
-            }}
-            duo={() => {
-              setStartLevel(0);
-              open("rooms");
-            }}
+            start={() => open("pick")}
+            duo={() => open("rooms")}
             games={games.length}
           />
         )}
@@ -601,7 +597,6 @@ function App() {
           ) : (
             <CharacterSelect
               hero={hero}
-              level={startLevel}
               setHero={setHero}
               start={start}
               duo={panel === "duopick"}

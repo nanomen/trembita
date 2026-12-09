@@ -310,7 +310,7 @@ export default function Game({
       </div>
       <div className="stage-screen">
         {phase === "won" ? (
-          <Piano blocked={panelOpen} leave={leave}>
+          <Piano blocked={panelOpen} restart={() => send({ type: "restart" })}>
             {scene}
           </Piano>
         ) : (

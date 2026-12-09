@@ -99,6 +99,18 @@ export function resetLevel(s, level) {
   }
   return next;
 }
+export function changeCampaignRound(s, action) {
+  if (action === "next" && s.phase === "clear" && s.level < LEVELS.length - 1)
+    return resetLevel(s, s.level + 1);
+  if (action === "retry" && s.phase === "lost") return resetLevel(s, s.level);
+  if (action === "restart" && s.phase === "won") {
+    const next = newGame();
+    next.round = s.round + 1;
+    for (const { id, hero } of s.players) addPlayer(next, id, hero);
+    return next;
+  }
+  return s;
+}
 function spark(s, x, y, type, dir = 1) {
   s.fx.push({ id: ++s.uid, x, y, type, dir, t: 0.28 });
 }

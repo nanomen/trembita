@@ -13,6 +13,7 @@ const paths = {
   arrow: "M5 12h14m-6-6 6 6-6 6",
   down: "M12 3v17m-6-6 6 6 6-6",
   close: "M5 5l14 14M19 5 5 19",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
   key: "M3 6h18v12H3zm3 4h1m3 0h1m3 0h1m3 0h1m-12 4h9",
   mic: "M9 11V6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zm-3-1v1a6 6 0 0 0 12 0v-1m-6 7v4m-3 0h6",
   micOff:

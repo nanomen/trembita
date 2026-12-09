@@ -13,7 +13,7 @@ import {
 
 const orderedKeys = [...pianoKeys].sort((a, b) => a.midi - b.midi);
 
-export default function Piano({ children, blocked, leave }) {
+export default function Piano({ children, blocked, restart }) {
   const [mode, setMode] = useState("invite"),
     [time, setTime] = useState(0);
   const [feedback, setFeedback] = useState(null);
@@ -102,6 +102,7 @@ export default function Piano({ children, blocked, leave }) {
   }, [mode, blocked, elapsed, pause, press]);
 
   const live = mode === "play" || mode === "pause";
+  const ended = mode === "result" || mode === "finished";
   const recent = feedback && time - feedback.t < 0.24;
   const chorus = time >= leadIn + 32 * beatSeconds;
   return (
@@ -113,7 +114,7 @@ export default function Piano({ children, blocked, leave }) {
         <h2>В траве сидел кузнечик</h2>
         <div className="piano-status">
           <b>
-            {mode === "result"
+            {ended
               ? "Концерт окончен"
               : live
                 ? chorus
@@ -122,7 +123,7 @@ export default function Piano({ children, blocked, leave }) {
                 : "Куплет и припев"}
           </b>
           <span>
-            {live || mode === "result"
+            {live || ended
               ? played.current.size + " / " + score.length
               : Math.round(concertLength) + " секунд"}
           </span>
@@ -215,22 +216,28 @@ export default function Piano({ children, blocked, leave }) {
             Продолжить концерт
           </button>
         )}
-        {mode === "result" && (
-          <>
-            <b>
-              Сыграно вовремя: {played.current.size} из {score.length}
-            </b>
-            <div className="actions">
-              <button className="secondary" onClick={() => start()}>
-                Сыграть ещё раз
-              </button>
-              <button className="secondary" onClick={leave}>
-                В меню
-              </button>
-            </div>
-          </>
+        {mode === "finished" && (
+          <div className="actions">
+            <button className="primary" onClick={restart}>
+              Начать игру заново
+            </button>
+            <button className="secondary" onClick={() => start()}>
+              Сыграть ещё раз
+            </button>
+          </div>
         )}
       </div>
+      {mode === "result" && !blocked && (
+        <Modal title="Зрители в восторге!" close={() => setMode("finished")}>
+          <h2>Зрители в восторге!</h2>
+          <p>
+            Сыграно вовремя: {played.current.size} из {score.length}
+          </p>
+          <button autoFocus className="primary" onClick={restart}>
+            Начать игру заново
+          </button>
+        </Modal>
+      )}
       {mode === "invite" && !blocked && (
         <Modal
           title="Ура, а теперь даём концерт!"

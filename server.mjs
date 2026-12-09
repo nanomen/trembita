@@ -10,8 +10,7 @@ import {
   blank,
   queueInput,
   newGame,
-  resetLevel,
-  LEVELS,
+  changeCampaignRound,
   tick,
 } from "./src/world.js";
 const root = fileURLToPath(new URL("./dist/", import.meta.url));
@@ -133,7 +132,7 @@ wss.on("connection", (c) => {
     if (m.type === "create" && !c.room && Object.hasOwn(HEROES, m.hero)) {
       const r = {
         id: randomUUID(),
-        s: newGame(Number.isInteger(m.level) && LEVELS[m.level] ? m.level : 0),
+        s: newGame(),
         clients: new Set(),
         inputs: new Map(),
       };
@@ -174,11 +173,8 @@ wss.on("connection", (c) => {
     }
     if (m.type === "pause" && r.s.phase === "playing") r.s.phase = "paused";
     if (m.type === "resume" && r.s.phase === "paused") r.s.phase = "playing";
-    if (m.type === "next" && r.s.phase === "clear")
-      r.s = resetLevel(r.s, r.s.level + 1);
-    if (m.type === "retry" && r.s.phase === "lost")
-      r.s = resetLevel(r.s, r.s.level);
-    if (["pause", "resume", "next", "retry"].includes(m.type)) {
+    if (["pause", "resume", "next", "retry", "restart"].includes(m.type)) {
+      r.s = changeCampaignRound(r.s, m.type);
       for (const id of r.inputs.keys()) r.inputs.set(id, blank());
       cast(r);
       lobby();
