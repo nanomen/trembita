@@ -1265,29 +1265,10 @@ dialog h2,
   }
 }
 
-.bonus-entry {
-  margin-top: 12px;
-}
-.concert-result {
-  padding: 14px 16px;
-  background: #111e30;
-  color: white;
-}
-.concert-result h2,
-.concert-result p {
-  margin: 4px 0 10px;
-}
 .piano {
-  margin: auto;
-  max-width: 620px;
   color: white;
 }
-.piano h2 {
-  margin: 4px 0 8px;
-}
-.piano p {
-  margin: 0 0 12px;
-}
+.piano-caption,
 .piano-status,
 .piano-actions {
   display: flex;
@@ -1295,22 +1276,49 @@ dialog h2,
   justify-content: space-between;
   gap: 12px;
 }
+.piano-caption {
+  padding: 12px 17px;
+  background: #172536;
+  flex-wrap: wrap;
+}
+.piano-caption h2 {
+  margin: 0;
+  font: 700 clamp(16px, 2vw, 24px) / 1.1 var(--display);
+}
 .piano-status {
-  font: 500 13px var(--mono);
-  padding: 8px 0;
+  font: 500 12px var(--mono);
+}
+.piano-stage {
+  --roll-height: clamp(185px, min(38vw, 43svh), 355px);
+  --key-height: clamp(60px, 11svh, 88px);
+  position: relative;
+  overflow: hidden;
+  background: #121d2d;
+}
+.piano-stage > canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--key-height) + 25px);
+  object-fit: cover;
+  object-position: 50% 69%;
+  image-rendering: pixelated;
 }
 .piano-roll {
-  height: clamp(110px, 29vh, 230px);
+  height: var(--roll-height);
   position: relative;
   overflow: hidden;
   border-bottom: 3px solid #83caf5;
-  background: repeating-linear-gradient(
-    to right,
-    #152638 0,
-    #152638 calc(16.6667% - 1px),
-    #32465b calc(16.6667% - 1px),
-    #32465b 16.6667%
-  );
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(16.6667% - 1px),
+      #bacde04d calc(16.6667% - 1px),
+      #bacde04d 16.6667%
+    ),
+    linear-gradient(to bottom, #09152122, transparent 70%, #0d1a2a45);
 }
 .piano-roll i {
   position: absolute;
@@ -1337,7 +1345,8 @@ dialog h2,
 }
 .piano-keys {
   position: relative;
-  height: clamp(75px, 14vh, 105px);
+  height: var(--key-height);
+  transition: transform 0.38s ease-out;
   isolation: isolate;
   touch-action: manipulation;
   user-select: none;
@@ -1379,4 +1388,71 @@ dialog h2,
   min-height: 52px;
   margin-top: 6px;
   flex-wrap: wrap;
+}
+
+.piano-invite .piano-keys {
+  transform: translateY(100%);
+}
+.piano-roll i {
+  box-shadow: 0 1px 4px #101c2ccc;
+  font-style: normal;
+  white-space: nowrap;
+}
+.piano-bindings {
+  padding: 12px 17px 0;
+}
+.piano-bindings h3 {
+  font: 700 13px var(--display);
+  margin: 0 0 7px;
+}
+.piano-bindings h3 span {
+  color: #afc4d5;
+  font: 500 10px var(--mono);
+  margin-left: 4px;
+}
+.piano-bindings ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.piano-bindings li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 12px var(--display);
+}
+.piano-bindings kbd {
+  border: 1px solid #496078;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #1e2f43;
+  color: #dcefff;
+  padding: 2px 4px;
+  font: 500 11px var(--mono);
+  white-space: nowrap;
+}
+.piano-actions {
+  padding: 4px 17px 12px;
+}
+.piano dialog h2 {
+  padding-right: 20px;
+}
+@media (max-width: 560px) {
+  .piano-bindings ul {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .piano-roll i {
+    width: 15%;
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piano-keys {
+    transition: none;
+  }
 }

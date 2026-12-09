@@ -7,6 +7,7 @@ import { tone, unlock } from "./sound.js";
 import { RouteMap } from "./RouteMap.jsx";
 import { progressAt } from "./geography.js";
 import Icon from "./Icons.jsx";
+import Piano from "./Piano.jsx";
 const bindings = {
   ArrowLeft: "left",
   ArrowRight: "right",
@@ -29,7 +30,7 @@ export default function Game({
   listen,
   offline,
   openMap,
-  openConcert,
+  panelOpen,
 }) {
   const canvas = useRef(null),
     ampMarker = useRef(null),
@@ -103,6 +104,7 @@ export default function Game({
     return () => cancelAnimationFrame(frame);
   }, [index, state.round]);
   useEffect(() => {
+    if (phase === "won") return;
     const release = () => {
       keys.current = blank();
       send({ type: "input", keys: keys.current });
@@ -253,6 +255,19 @@ export default function Game({
       ? "Мотозаезд · объезжай преграды"
       : "Вперёд по маршруту";
   }
+  const scene = (
+    <canvas
+      ref={canvas}
+      tabIndex={-1}
+      width={W}
+      height={H}
+      aria-label={
+        phase === "won"
+          ? "Два Лёхи играют на гитарах в актовом зале"
+          : "Игровая сцена"
+      }
+    />
+  );
   return (
     <section className="live-game">
       <div className="live-top">
@@ -278,27 +293,29 @@ export default function Game({
               <Icon name={voice.on ? "mic" : "micOff"} />
             </button>
           )}
-          <button
-            className="icon-btn"
-            aria-label={phase === "paused" ? "Продолжить" : "Пауза"}
-            disabled={!["paused", "playing"].includes(phase)}
-            onClick={(e) => {
-              send({ type: phase === "paused" ? "resume" : "pause" });
-              e.currentTarget.blur();
-            }}
-          >
-            <Icon name={phase === "paused" ? "play" : "pause"} />
-          </button>
+          {phase !== "won" && (
+            <button
+              className="icon-btn"
+              aria-label={phase === "paused" ? "Продолжить" : "Пауза"}
+              disabled={!["paused", "playing"].includes(phase)}
+              onClick={(e) => {
+                send({ type: phase === "paused" ? "resume" : "pause" });
+                e.currentTarget.blur();
+              }}
+            >
+              <Icon name={phase === "paused" ? "play" : "pause"} />
+            </button>
+          )}
         </div>
       </div>
       <div className="stage-screen">
-        <canvas
-          ref={canvas}
-          tabIndex={-1}
-          width={W}
-          height={H}
-          aria-label="Игровая сцена"
-        />
+        {phase === "won" ? (
+          <Piano blocked={panelOpen} leave={leave}>
+            {scene}
+          </Piano>
+        ) : (
+          scene
+        )}
         {showAmp && player.hp > 0 && phase === "playing" && (
           <button
             ref={ampMarker}
@@ -359,8 +376,8 @@ export default function Game({
             </div>
           </div>
         )}
-        {phase !== "playing" && (
-          <div className={phase === "won" ? "concert-result" : "stage-overlay"}>
+        {phase !== "playing" && phase !== "won" && (
+          <div className="stage-overlay">
             <span className="eyebrow">ЛЕХИ НА РАЙОНЕ</span>
             <h2>
               {
@@ -368,7 +385,6 @@ export default function Game({
                   paused: "Пауза",
                   clear: "Уровень пройден",
                   lost: "Усилители замолчали",
-                  won: "Район снова звучит!",
                 }[phase]
               }
             </h2>
@@ -380,39 +396,30 @@ export default function Game({
                     " повержен. Дальше — " +
                     LEVELS[index + 1]?.short +
                     "."
-                : phase === "won"
-                  ? "Оба Лёхи на сцене. Сыграй с ними на пианино."
-                  : phase === "lost"
-                    ? "Попробуй ещё раз с начала этого уровня."
-                    : state.players.length === 2
-                      ? "Игра приостановлена для обоих музыкантов."
-                      : "Передышка перед следующим риффом."}
+                : phase === "lost"
+                  ? "Попробуй ещё раз с начала этого уровня."
+                  : state.players.length === 2
+                    ? "Игра приостановлена для обоих музыкантов."
+                    : "Передышка перед следующим риффом."}
             </p>
             <div className="actions">
-              {phase === "won" && (
-                <button className="primary" onClick={openConcert}>
-                  Сыграть на пианино
-                </button>
-              )}
-              {phase !== "won" && (
-                <button
-                  className="primary"
-                  onClick={() =>
-                    send({
-                      type: { paused: "resume", clear: "next", lost: "retry" }[
-                        phase
-                      ],
-                    })
-                  }
-                >
-                  <Icon name="play" size={14} />
-                  {phase === "paused"
-                    ? "Продолжить"
-                    : phase === "lost"
-                      ? "Попробовать снова"
-                      : "Дальше"}
-                </button>
-              )}
+              <button
+                className="primary"
+                onClick={() =>
+                  send({
+                    type: { paused: "resume", clear: "next", lost: "retry" }[
+                      phase
+                    ],
+                  })
+                }
+              >
+                <Icon name="play" size={14} />
+                {phase === "paused"
+                  ? "Продолжить"
+                  : phase === "lost"
+                    ? "Попробовать снова"
+                    : "Дальше"}
+              </button>
               <button className="secondary" onClick={leave}>
                 В меню
               </button>
@@ -420,19 +427,18 @@ export default function Game({
           </div>
         )}
       </div>
-      <div className="live-strip">
-        <span>
-          <Icon name={state.locked ? "bolt" : "arrow"} size={15} />
-          {phase === "won"
-            ? "Концерт в актовом зале"
-            : player.hp
-              ? actionHint()
-              : "Ждём окончания уровня"}
-        </span>
-        <span>
-          {Math.floor(100 * progressAt(index, player.x))}% · {player.score} ОЧК.
-        </span>
-      </div>
+      {phase !== "won" && (
+        <div className="live-strip">
+          <span>
+            <Icon name={state.locked ? "bolt" : "arrow"} size={15} />
+            {player.hp ? actionHint() : "Ждём окончания уровня"}
+          </span>
+          <span>
+            {Math.floor(100 * progressAt(index, player.x))}% · {player.score}{" "}
+            ОЧК.
+          </span>
+        </div>
+      )}
       {!!voice.note && (
         <p className="mic-note" role="status">
           {voice.note}{" "}
@@ -441,22 +447,24 @@ export default function Game({
           )}
         </p>
       )}
-      <div className="touch-controls">
-        <div className="dpad">
-          {touch("left", "←")}
-          {touch("up", "↑")}
-          {touch("down", "↓")}
-          {touch("right", "→")}
+      {phase !== "won" && (
+        <div className="touch-controls">
+          <div className="dpad">
+            {touch("left", "←")}
+            {touch("up", "↑")}
+            {touch("down", "↓")}
+            {touch("right", "→")}
+          </div>
+          <div>
+            {!player.riding && touch("jump", "Прыжок")}
+            {touch("hit", "Удар")}
+            {touch("chord", "Супер")}
+            {showAmp &&
+              (player.plugged || inRange) &&
+              touch("shoot", player.plugged ? "Волна" : "Подключить")}
+          </div>
         </div>
-        <div>
-          {!player.riding && touch("jump", "Прыжок")}
-          {touch("hit", "Удар")}
-          {touch("chord", "Супер")}
-          {showAmp &&
-            (player.plugged || inRange) &&
-            touch("shoot", player.plugged ? "Волна" : "Подключить")}
-        </div>
-      </div>
+      )}
       <div className="game-footer">
         <button
           className="mini-map"

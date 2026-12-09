@@ -4,15 +4,15 @@ export const beatSeconds = 60 / 140;
 export const leadIn = 1.7,
   hitWindow = 0.16;
 export const pianoKeys = [
-  { midi: 64, label: "Ми", column: 0 },
-  { midi: 65, label: "Фа", column: 1 },
-  { midi: 67, label: "Соль", column: 2 },
-  { midi: 69, label: "Ля", column: 3 },
-  { midi: 71, label: "Си", column: 4 },
-  { midi: 72, label: "До", column: 5 },
-  { midi: 66, label: "Фа♯", column: 1.5, black: true },
-  { midi: 68, label: "Соль♯", column: 2.5, black: true },
-  { midi: 70, label: "Ля♯", column: 3.5, black: true },
+  { midi: 64, key: "A", ru: "Ф", label: "Ми", column: 0 },
+  { midi: 65, key: "S", ru: "Ы", label: "Фа", column: 1 },
+  { midi: 67, key: "D", ru: "В", label: "Соль", column: 2 },
+  { midi: 69, key: "F", ru: "А", label: "Ля", column: 3 },
+  { midi: 71, key: "G", ru: "П", label: "Си", column: 4 },
+  { midi: 72, key: "H", ru: "Р", label: "До", column: 5 },
+  { midi: 66, key: "E", ru: "У", label: "Фа♯", column: 1.5, black: true },
+  { midi: 68, key: "R", ru: "К", label: "Соль♯", column: 2.5, black: true },
+  { midi: 70, key: "T", ru: "Е", label: "Ля♯", column: 3.5, black: true },
 ];
 const notes = [];
 function phrase(start, pitches, offsets = pitches.map((_, i) => i)) {

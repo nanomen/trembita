@@ -1,4 +1,5 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Modal from "./Modal.jsx";
 import { pianoNote, unlock } from "./sound.js";
 import {
   beatSeconds,
@@ -10,20 +11,24 @@ import {
   score,
 } from "./pianoScore.js";
 
-export default function Piano() {
-  const [mode, setMode] = useState("ready"),
+const orderedKeys = [...pianoKeys].sort((a, b) => a.midi - b.midi);
+
+export default function Piano({ children, blocked, leave }) {
+  const [mode, setMode] = useState("invite"),
     [time, setTime] = useState(0);
   const [feedback, setFeedback] = useState(null);
   const clock = useRef({ start: 0, elapsed: 0 }),
-    played = useRef(new Set()),
-    hits = useRef(0);
-  const elapsed = () =>
-    Math.min(concertLength, (performance.now() - clock.current.start) / 1000);
+    played = useRef(new Set());
+  const elapsed = useCallback(
+    () =>
+      Math.min(concertLength, (performance.now() - clock.current.start) / 1000),
+    [],
+  );
+
   function start(resume = false) {
     unlock();
     if (!resume) {
       played.current.clear();
-      hits.current = 0;
       clock.current.elapsed = 0;
       setTime(0);
       setFeedback(null);
@@ -31,13 +36,40 @@ export default function Piano() {
     clock.current.start = performance.now() - clock.current.elapsed * 1000;
     setMode("play");
   }
-  function pause() {
+  const pause = useCallback(() => {
     clock.current.elapsed = elapsed();
     setTime(clock.current.elapsed);
     setMode("pause");
-  }
+  }, [elapsed]);
+
+  const press = useCallback(
+    (midi) => {
+      if (mode !== "play" || blocked) return;
+      const t = elapsed(),
+        i = judgeNote(midi, t, played.current);
+      pianoNote(midi);
+      if (i >= 0) played.current.add(i);
+      setFeedback({
+        midi,
+        t,
+        text:
+          i < 0
+            ? "Мимо"
+            : Math.abs(score[i].time - t) < 0.075
+              ? "Точно!"
+              : "В такт",
+      });
+      setTime(t);
+    },
+    [mode, blocked, elapsed],
+  );
+
   useEffect(() => {
     if (mode !== "play") return;
+    if (blocked) {
+      pause();
+      return;
+    }
     let frame;
     function draw() {
       const t = elapsed();
@@ -48,112 +80,124 @@ export default function Piano() {
       }
       frame = requestAnimationFrame(draw);
     }
+    function keyDown(event) {
+      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey)
+        return;
+      const key = pianoKeys.find((k) => event.code === "Key" + k.key);
+      if (!key) return;
+      event.preventDefault();
+      if (!event.repeat) press(key.midi);
+    }
     const hidden = () => {
       if (document.hidden) pause();
     };
     frame = requestAnimationFrame(draw);
     document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("keydown", keyDown);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("keydown", keyDown);
     };
-  }, [mode]);
-  function press(midi) {
-    if (mode !== "play") return;
-    const t = elapsed(),
-      i = judgeNote(midi, t, played.current);
-    pianoNote(midi);
-    if (i >= 0) {
-      played.current.add(i);
-      hits.current++;
-    }
-    setFeedback({
-      midi,
-      t,
-      text:
-        i < 0
-          ? "Мимо"
-          : Math.abs(score[i].time - t) < 0.075
-            ? "Точно!"
-            : "В такт",
-    });
-    setTime(t);
-  }
-  const live = mode === "play" || mode === "pause",
-    recent = feedback && time - feedback.t < 0.24;
+  }, [mode, blocked, elapsed, pause, press]);
+
+  const live = mode === "play" || mode === "pause";
+  const recent = feedback && time - feedback.t < 0.24;
   const chorus = time >= leadIn + 32 * beatSeconds;
   return (
-    <section className="piano">
-      <span className="eyebrow">БОНУС · АКТОВЫЙ ЗАЛ</span>
-      <h2>В траве сидел кузнечик</h2>
-      {mode === "ready" && (
-        <p>Кликни или коснись клавиши, когда нота дойдёт до голубой линии.</p>
-      )}
-      <div className="piano-status">
-        <b>
-          {mode === "result"
-            ? "Концерт окончен"
-            : live
-              ? chorus
-                ? "Припев"
-                : "Куплет"
-              : "Куплет и припев"}
-        </b>
-        <span>
-          {live || mode === "result"
-            ? hits.current + " / " + score.length
-            : Math.round(concertLength) + " секунд"}
-        </span>
+    <section
+      className={"piano" + (mode === "invite" ? " piano-invite" : "")}
+      aria-label="Концерт в актовом зале"
+    >
+      <div className="piano-caption">
+        <h2>В траве сидел кузнечик</h2>
+        <div className="piano-status">
+          <b>
+            {mode === "result"
+              ? "Концерт окончен"
+              : live
+                ? chorus
+                  ? "Припев"
+                  : "Куплет"
+                : "Куплет и припев"}
+          </b>
+          <span>
+            {live || mode === "result"
+              ? played.current.size + " / " + score.length
+              : Math.round(concertLength) + " секунд"}
+          </span>
+        </div>
       </div>
-      <div className="piano-roll" aria-hidden="true">
-        {score.map((n, i) => {
-          const distance = n.time - time;
-          if (
-            distance > leadIn ||
-            distance < -hitWindow ||
-            played.current.has(i)
-          )
-            return null;
-          const key = pianoKeys.find((k) => k.midi === n.midi);
-          return (
-            <i
-              key={i}
-              className={key.black ? "accidental" : ""}
-              style={{
-                left: ((key.column + 0.5) * 100) / 6 + "%",
-                bottom: (distance / leadIn) * 100 + "%",
+      <div className="piano-stage">
+        {children}
+        <div className="piano-roll" aria-hidden="true">
+          {score.map((n, i) => {
+            const distance = n.time - time;
+            if (
+              !live ||
+              distance > leadIn ||
+              distance < -hitWindow ||
+              played.current.has(i)
+            )
+              return null;
+            const key = pianoKeys.find((k) => k.midi === n.midi);
+            return (
+              <i
+                key={i}
+                className={key.black ? "accidental" : ""}
+                style={{
+                  left: ((key.column + 0.5) * 100) / 6 + "%",
+                  bottom: (distance / leadIn) * 100 + "%",
+                }}
+              >
+                <b>{key.key}</b> {key.label}
+              </i>
+            );
+          })}
+          {recent && live && <output>{feedback.text}</output>}
+        </div>
+        <div className="piano-keys" role="group" aria-label="Пианино">
+          {pianoKeys.map((k) => (
+            <button
+              key={k.midi}
+              aria-label={k.label}
+              aria-keyshortcuts={k.key}
+              title={k.label + " — " + k.key + " / " + k.ru}
+              disabled={mode !== "play" || blocked}
+              className={
+                (k.black ? "black " : "white ") +
+                (recent && feedback.midi === k.midi ? "pressed" : "")
+              }
+              style={{ left: ((k.column + 0.5) * 100) / 6 + "%" }}
+              onPointerDown={(e) => {
+                if (e.button === 0) {
+                  e.preventDefault();
+                  press(k.midi);
+                }
+              }}
+              onClick={(e) => {
+                if (e.detail === 0) press(k.midi);
               }}
             >
-              {key.label}
-            </i>
-          );
-        })}
-        {recent && live && <output>{feedback.text}</output>}
+              {k.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="piano-keys" aria-label="Пианино">
-        {pianoKeys.map((k) => (
-          <button
-            key={k.midi}
-            aria-label={k.label}
-            disabled={!live || mode === "pause"}
-            className={
-              (k.black ? "black " : "white ") +
-              (recent && feedback.midi === k.midi ? "pressed" : "")
-            }
-            style={{ left: ((k.column + 0.5) * 100) / 6 + "%" }}
-            onPointerDown={(e) => {
-              if (e.button === 0) {
-                e.preventDefault();
-                press(k.midi);
-              }
-            }}
-            onClick={(e) => {
-              if (e.detail === 0) press(k.midi);
-            }}
-          >
-            {k.label}
-          </button>
-        ))}
+      <div className="piano-bindings">
+        <h3>
+          Клавиши <span>EN / RU</span>
+        </h3>
+        <ul>
+          {orderedKeys.map((k) => (
+            <li key={k.midi}>
+              <kbd>
+                {k.key} / {k.ru}
+              </kbd>
+              <span>{k.label}</span>
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="piano-actions">
         {mode === "ready" && (
@@ -174,14 +218,34 @@ export default function Piano() {
         {mode === "result" && (
           <>
             <b>
-              Сыграно вовремя: {hits.current} из {score.length}
+              Сыграно вовремя: {played.current.size} из {score.length}
             </b>
-            <button className="secondary" onClick={() => start()}>
-              Сыграть ещё раз
-            </button>
+            <div className="actions">
+              <button className="secondary" onClick={() => start()}>
+                Сыграть ещё раз
+              </button>
+              <button className="secondary" onClick={leave}>
+                В меню
+              </button>
+            </div>
           </>
         )}
       </div>
+      {mode === "invite" && !blocked && (
+        <Modal
+          title="Ура, а теперь даём концерт!"
+          close={() => setMode("ready")}
+        >
+          <h2>Ура, а теперь даём концерт!</h2>
+          <p>
+            Лёхи на сцене. Когда нота дойдёт до голубой линии, нажми указанную
+            клавишу или коснись её на пианино.
+          </p>
+          <button autoFocus className="primary" onClick={() => start()}>
+            Начать концерт
+          </button>
+        </Modal>
+      )}
     </section>
   );
 }

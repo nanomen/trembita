@@ -9,7 +9,7 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./style.css";
 import Icon from "./Icons.jsx";
 import Game from "./Game.jsx";
-import Piano from "./Piano.jsx";
+import Modal from "./Modal.jsx";
 import { MapPanel } from "./Map.jsx";
 import { Voice } from "./voice.js";
 import { enable, unlock, tone, playMusic, pauseMusic } from "./sound.js";
@@ -23,42 +23,6 @@ import {
   tick,
 } from "./world.js";
 
-function Modal({ close, children, wide = false, title }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog
-      aria-label={title}
-      className={wide ? "wide" : ""}
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          const r = e.currentTarget.getBoundingClientRect();
-          if (
-            e.clientX < r.left ||
-            e.clientX > r.right ||
-            e.clientY < r.top ||
-            e.clientY > r.bottom
-          )
-            close();
-        }
-      }}
-    >
-      <button className="close" aria-label="Закрыть" onClick={close}>
-        <Icon name="close" size={19} />
-      </button>
-      {children}
-    </dialog>
-  );
-}
 function Guide() {
   return (
     <>
@@ -134,7 +98,7 @@ function Cards({ select }) {
     </section>
   );
 }
-function Landing({ start, duo, games, concert }) {
+function Landing({ start, duo, games }) {
   return (
     <>
       <section className="cover">
@@ -169,9 +133,6 @@ function Landing({ start, duo, games, concert }) {
         </div>
       </section>
       <Cards select={start} />
-      <button className="bonus-entry secondary" onClick={concert}>
-        <Icon name="music" size={17} /> Бонус · Концерт на пианино
-      </button>
     </>
   );
 }
@@ -248,13 +209,12 @@ function App() {
     }
   });
   const phase = state?.phase;
-  const onStage = phase === "won" && panel !== "concert";
   useEffect(() => {
     try {
       localStorage.setItem("lekhi-music", music ? "on" : "off");
     } catch {}
     function sync() {
-      if ((phase === "playing" || onStage) && !document.hidden) {
+      if (phase === "playing" && !document.hidden) {
         unlock();
         if (music) {
           playMusic();
@@ -269,7 +229,7 @@ function App() {
       document.removeEventListener("visibilitychange", sync);
       pauseMusic();
     };
-  }, [phase, music, onStage]);
+  }, [phase, music]);
   const [local, setLocal] = useState(false),
     sock = useRef(null),
     localGame = useRef(null),
@@ -553,13 +513,12 @@ function App() {
               voiceAction={() => vc.current.toggle()}
               listen={() => vc.current.play()}
               openMap={() => headerNav("map")}
-              openConcert={() => open("concert")}
+              panelOpen={!!panel}
               offline={local}
             />
           </>
         ) : (
           <Landing
-            concert={() => open("concert")}
             start={(i) => {
               setStartLevel(i);
               open("pick");
@@ -575,10 +534,9 @@ function App() {
       {panel && (
         <Modal
           close={() => setPanel(null)}
-          wide={panel === "map" || panel === "concert"}
+          wide={panel === "map"}
           title={
             {
-              concert: "Концерт в актовом зале",
               map: "Карта района",
               guide: "Управление",
               pick: "Выбор гитариста",
@@ -587,9 +545,7 @@ function App() {
             }[panel]
           }
         >
-          {panel === "concert" ? (
-            <Piano />
-          ) : panel === "map" ? (
+          {panel === "map" ? (
             <MapPanel initial={mapStage} state={state} />
           ) : panel === "guide" ? (
             <Guide />
