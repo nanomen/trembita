@@ -1,0 +1,47 @@
+[
+  {
+    "id": "1312416057",
+    "label": "Голованова, 13",
+    "address": "Улица Маршала Голованова, 13",
+    "startU": 0.211,
+    "url": "https://kartaview.org/details/3617121/478",
+    "date": "2021-04-10",
+    "lat": 55.645085,
+    "lon": 37.729645,
+    "heading": 177.55,
+    "projection": "SPHERE",
+    "author": "Maxfromhell",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "id": "1312415049",
+    "label": "Новочеркасский, 36",
+    "address": "Новочеркасский бульвар, 36",
+    "startU": 0.24,
+    "url": "https://kartaview.org/details/3617121/441",
+    "date": "2021-04-10",
+    "lat": 55.646694,
+    "lon": 37.733949,
+    "heading": 265.43,
+    "projection": "SPHERE",
+    "author": "Maxfromhell",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "id": "1312404905",
+    "label": "Школа № 2087",
+    "address": "Батайский проезд, 45 · корпус 4",
+    "startU": 0.238,
+    "url": "https://kartaview.org/details/3617129/20",
+    "date": "2021-04-10",
+    "lat": 55.643157,
+    "lon": 37.736058,
+    "heading": 95.68,
+    "projection": "SPHERE",
+    "author": "Maxfromhell",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  }
+]
