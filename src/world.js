@@ -1,3 +1,5 @@
+import { LEVELS, speakerPhase } from "./levels.js";
+export { LEVELS };
 export const HEROES = {
   ch: {
     name: "Леха Ч",
@@ -6,35 +8,6 @@ export const HEROES = {
   },
   l: { name: "Леха Л", instrument: "Красная Gibson SG", color: "#adc2c7" },
 };
-export const LEVELS = [
-  {
-    title: "Улица Маршала Голованова",
-    short: "Дворы Голованова",
-    boss: "Фузз",
-    asset: "golovanova",
-    length: 1780,
-    waves: [340, 880, 1520],
-    barriers: [650, 1230],
-  },
-  {
-    title: "Западные Марьинские пруды",
-    short: "Марьинские пруды",
-    boss: "Плёночник",
-    asset: "ponds",
-    length: 1970,
-    waves: [400, 1020, 1720],
-    barriers: [720, 1400],
-  },
-  {
-    title: "Парк 850-летия Москвы",
-    short: "Парк 850-летия",
-    boss: "Глушитель",
-    asset: "park",
-    length: 1720,
-    waves: [330, 890, 1470],
-    barriers: [635, 1240],
-  },
-];
 export const W = 640,
   H = 282,
   NEAR = 265,
@@ -80,6 +53,7 @@ export function addPlayer(s, id, hero) {
     plugged: false,
     waveCd: 0,
     charge: 40,
+    stumble: 0,
     score: 0,
   };
   s.players.push(p);
@@ -93,6 +67,8 @@ export function newGame(level = 0) {
     enemies: [],
     pulses: [],
     notes: [],
+    discs: [],
+    boxes: LEVELS[level].boxes.map((b) => ({ ...b })),
     amp: null,
     fx: [],
     wave: 0,
@@ -117,7 +93,13 @@ function spark(s, x, y, type, dir = 1) {
 }
 function foe(s, type, x, y) {
   const boss = type === "boss";
-  const hp = boss ? 170 + s.level * 38 : type === "amp" ? 42 : 30;
+  const hp = boss
+    ? 170 + s.level * 38
+    : type === "amp"
+      ? 42
+      : type === "vinyl"
+        ? 38
+        : 30;
   s.enemies.push({
     id: ++s.uid,
     type,
@@ -135,17 +117,19 @@ function foe(s, type, x, y) {
 }
 function spawnWave(s) {
   const level = LEVELS[s.level],
-    final = s.wave === 2;
-  const x = final ? level.length - 72 : level.waves[s.wave] + 154;
+    encounter = level.waves[s.wave];
+  const final = s.wave === level.waves.length - 1;
   s.locked = true;
-  s.lockX = final ? level.length - 15 : x + 72;
+  s.lockX = final ? level.length - 15 : encounter.x + 264;
   if (final) {
-    s.amp = { x: level.waves[2] + 3, y: 234 };
-    foe(s, "boss", x, 246);
+    s.amp = { x: encounter.x + 3, y: 234 };
+    foe(s, "boss", level.length - 72, 246);
   } else {
-    foe(s, s.wave === 0 ? "tape" : "amp", x, 235);
-    foe(s, "tape", x + 35, 256);
-    if (s.level === 2 && s.wave === 1) foe(s, "amp", x + 75, 244);
+    encounter.foes.forEach((type, i) => {
+      const fromBehind = type === "flank";
+      const x = fromBehind ? encounter.x - 115 : encounter.x + 142 + i * 40;
+      foe(s, fromBehind ? "tape" : type, x, [235, 257, 245][i]);
+    });
   }
   s.wave++;
 }
@@ -270,6 +254,39 @@ function wound(s, p, value, dir) {
   p.x = limit(p.x + dir * 8, 18, LEVELS[s.level].length - 12);
   spark(s, p.x, p.y - p.z - 24, "hurt");
 }
+function within(o, x, y) {
+  return (
+    x >= o.x - 3 &&
+    x <= o.x + o.width + 3 &&
+    y >= o.top - 2 &&
+    y <= o.bottom + 2
+  );
+}
+function floorAt(terrain, x, y) {
+  return terrain.reduce(
+    (height, o) =>
+      o.height && within(o, x, y) ? Math.max(o.height, height) : height,
+    0,
+  );
+}
+function collectBox(s, p) {
+  if (p.charge >= 100 || p.z > 18) return;
+  const index = s.boxes.findIndex(
+    (b) => Math.abs(b.x - p.x) < 19 && Math.abs(b.y - p.y) < 12,
+  );
+  if (index < 0) return;
+  const [b] = s.boxes.splice(index, 1),
+    amount = Math.min(60, 100 - p.charge);
+  p.charge += amount;
+  s.fx.push({
+    id: ++s.uid,
+    type: "charge-box",
+    amount,
+    x: b.x,
+    y: b.y - 18,
+    t: 0.95,
+  });
+}
 function playerTick(s, p, k, dt) {
   p.cd = Math.max(0, p.cd - dt);
   p.inv = Math.max(0, p.inv - dt);
@@ -280,24 +297,33 @@ function playerTick(s, p, k, dt) {
     p.plugged = false;
     return;
   }
-  if (k.jump && !p.heldJump && p.z === 0) {
+  const level = LEVELS[s.level],
+    terrain = level.terrain;
+  p.stumble = Math.max(0, p.stumble - dt);
+  if (
+    k.jump &&
+    !p.heldJump &&
+    !p.stumble &&
+    p.z <= floorAt(terrain, p.x, p.y)
+  ) {
     p.vz = 235;
     spark(s, p.x, p.y, "dust");
   }
   p.heldJump = !!k.jump;
   p.vz -= 575 * dt;
   p.z = Math.max(0, p.z + p.vz * dt);
-  if (p.z === 0) p.vz = 0;
-  const dx = Number(!!k.right) - Number(!!k.left),
-    dy = Number(!!k.down) - Number(!!k.up);
+  const dx = p.stumble ? 0 : Number(!!k.right) - Number(!!k.left);
+  const dy = p.stumble ? 0 : Number(!!k.down) - Number(!!k.up);
   if (dx) p.facing = dx;
-  const level = LEVELS[s.level];
-  let target = p.x + dx * 125 * dt;
-  for (const bar of level.barriers) {
-    if (p.z >= 14) continue;
-    if (p.x <= bar - 7 && target > bar - 7) target = bar - 7;
-    if (p.x >= bar + 19 && target < bar + 19) target = bar + 19;
+  // Land on solid props from above. Resolve horizontal and depth movement
+  // separately so a musician can slide around a parked car or walk off its roof.
+  const floor = floorAt(terrain, p.x, p.y);
+  if (p.z <= floor) {
+    p.z = floor;
+    p.vz = 0;
   }
+  let target = p.x + dx * 125 * dt;
+  if (floorAt(terrain, target, p.y) > p.z) target = p.x;
   const others = s.players.filter((q) => q !== p && q.hp > 0);
   const left = others.length ? others[0].x - 420 : 16;
   const right = others.length ? others[0].x + 420 : level.length - 14;
@@ -306,12 +332,78 @@ function playerTick(s, p, k, dt) {
     Math.max(16, left),
     Math.min(s.locked ? s.lockX : level.length - 14, right),
   );
-  p.y = limit(p.y + dy * 78 * dt, FAR, NEAR);
+  const nextY = limit(p.y + dy * 78 * dt, FAR, NEAR);
+  if (floorAt(terrain, p.x, nextY) <= p.z) p.y = nextY;
+  for (const o of terrain) {
+    if (o.height || !within(o, p.x, p.y)) continue;
+    if (o.kind === "gap" && p.z < 5) {
+      const dir = p.x < o.x + o.width / 2 ? -1 : 1;
+      spark(s, p.x, p.y, "splash");
+      wound(s, p, 6, dir);
+      p.x = dir < 0 ? o.x - 13 : o.x + o.width + 13;
+      p.stumble = 0.28;
+      p.z = 0;
+      p.vz = 0;
+    }
+    if (
+      o.kind === "soundcheck" &&
+      speakerPhase(o, s.time) === "burst" &&
+      p.z < 24
+    )
+      wound(s, p, 9, p.x < o.x + o.width / 2 ? -1 : 1);
+  }
   p.moving = dx !== 0 || dy !== 0;
   if (p.moving) p.step += dt * 10;
   ampTick(s, p, k, dt);
   if (!p.cd && k.chord && p.charge >= 100) strike(s, p, true);
   else if (!p.cd && k.hit) strike(s, p, false);
+  if (p.hp) collectBox(s, p);
+}
+function vinylTick(s, e, p, dt) {
+  if (e.wind > 0) {
+    e.wind -= dt;
+    if (e.wind <= 0) {
+      s.discs.push({
+        id: ++s.uid,
+        x: e.x + e.face * 15,
+        y: e.y,
+        dir: e.face,
+        t: 1.35,
+      });
+      spark(s, e.x + e.face * 16, e.y - 18, "vinyl");
+      e.cd = 1.55;
+    }
+    return;
+  }
+  if (e.hit > 0.02) return;
+  const dx = p.x - e.x,
+    dy = p.y - e.y;
+  e.face = dx < 0 ? -1 : 1;
+  const distance = Math.abs(dx);
+  const move = distance > 156 ? 1 : distance < 84 ? -1 : 0;
+  e.x = limit(e.x + e.face * move * 47 * dt, 20, s.lockX - 18);
+  e.y += Math.sign(dy) * Math.min(Math.abs(dy), 32 * dt);
+  e.step += dt * (move ? 8 : 2);
+  if (e.cd <= 0 && distance < 205 && Math.abs(dy) < 12) e.wind = 0.68;
+}
+function discsTick(s, dt) {
+  for (const d of s.discs) {
+    d.x += d.dir * 163 * dt;
+    d.t -= dt;
+    for (const p of s.players) {
+      if (
+        p.hp > 0 &&
+        Math.abs(p.x - d.x) < 13 &&
+        Math.abs(p.y - d.y) < 10 &&
+        p.z < 23
+      ) {
+        wound(s, p, 8, d.dir);
+        d.t = 0;
+        break;
+      }
+    }
+  }
+  s.discs = s.discs.filter((d) => d.t > 0);
 }
 function enemyTick(s, e, dt) {
   const candidates = s.players.filter((p) => p.hp > 0);
@@ -321,6 +413,10 @@ function enemyTick(s, e, dt) {
   );
   e.hit = Math.max(0, e.hit - dt);
   e.cd -= dt;
+  if (e.type === "vinyl") {
+    vinylTick(s, e, p, dt);
+    return;
+  }
   if (e.wind > 0) {
     e.wind -= dt;
     if (e.wind <= 0) {
@@ -375,9 +471,15 @@ export function tick(s, inputs, dt) {
   }
   const front = Math.max(...s.players.filter((p) => p.hp > 0).map((p) => p.x));
   const level = LEVELS[s.level];
-  if (!s.locked && s.wave < 3 && front >= level.waves[s.wave]) spawnWave(s);
+  if (
+    !s.locked &&
+    s.wave < level.waves.length &&
+    front >= level.waves[s.wave].x
+  )
+    spawnWave(s);
   notesTick(s, dt);
   for (const e of s.enemies) enemyTick(s, e, dt);
+  discsTick(s, dt);
   for (const w of s.pulses) {
     w.t -= dt;
     w.x += w.dir * (s.level === 2 ? 185 : 150) * dt;
@@ -389,7 +491,8 @@ export function tick(s, inputs, dt) {
   s.enemies = s.enemies.filter((e) => e.hp > 0);
   if (s.locked && !s.enemies.length) {
     s.locked = false;
-    if (s.wave === 3) s.phase = s.level === 2 ? "won" : "clear";
+    if (s.wave === level.waves.length)
+      s.phase = s.level === 2 ? "won" : "clear";
     else for (const p of s.players) if (p.hp) p.hp = Math.min(100, p.hp + 15);
   }
 }

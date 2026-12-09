@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { renderGame, route } from "./art.js";
 import { H, W, LEVELS, HEROES, limit, blank, nearAmp } from "./world.js";
+import { sectionAt } from "./levels.js";
 import { tone } from "./sound.js";
 import Icon from "./Icons.jsx";
 const bindings = {
@@ -155,9 +156,21 @@ export default function Game({
       l.level === index &&
       Math.abs(l.position - player.x / level.length) < 0.075,
   );
-  const barrier = level.barriers.some(
-    (x) => x - player.x > -5 && x - player.x < 85,
+  const section = sectionAt(level, player.x);
+  const obstacle = level.terrain.find(
+    (o) => o.x + o.width >= player.x - 5 && o.x < player.x + 82,
   );
+  const nearbyBox = state.boxes.some(
+    (b) => Math.abs(b.x - player.x) < 65 && player.charge < 100,
+  );
+  const vinyl = state.enemies.some((e) => e.type === "vinyl");
+  const terrainHint = {
+    car: "Обойди машину или запрыгни на крышу",
+    rail: "Перепрыгни ограждение",
+    case: "Обойди кофр или перепрыгни его",
+    gap: "Прыгай через разрыв в настиле",
+    soundcheck: "Янтарный свет — скоро импульс. Уйди в сторону или прыгни",
+  };
   const ampHelp = player.plugged
     ? "C · Звуковая волна  /  E · Отсоединиться"
     : nearAmp(state, player)
@@ -165,20 +178,24 @@ export default function Game({
       : "Босс · Доберись до комбика";
   const action = boss
     ? ampHelp
-    : state.locked
-      ? boss
-        ? "Босс на сцене"
-        : "Разберись с шумовой бандой"
-      : barrier
-        ? "Перепрыгни ограждение"
-        : landmark
-          ? landmark.name
-          : "Вперёд по маршруту";
+    : nearbyBox
+      ? "Подбери бокс с молнией · +60 к суперудару"
+      : vinyl
+        ? "Винильщик бросает пластинку · смени линию или прыгни"
+        : state.locked
+          ? "Разберись с шумовой бандой"
+          : obstacle
+            ? terrainHint[obstacle.kind]
+            : landmark
+              ? landmark.name
+              : "Вперёд по маршруту";
   return (
     <section className="live-game">
       <div className="live-top">
         <div>
-          <span className="eyebrow">УРОВЕНЬ 0{index + 1} / 03</span>
+          <span className="eyebrow">
+            УРОВЕНЬ 0{index + 1} / 03 · {section.name}
+          </span>
           <h2>{level.title}</h2>
         </div>
         <div className="game-buttons">

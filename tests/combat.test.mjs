@@ -41,8 +41,8 @@ for (let level = 0; level < LEVELS.length; level++) {
     const s = newGame(level);
     const a = addPlayer(s, "one", "ch");
     const b = addPlayer(s, "two", "l");
-    s.wave = 2;
-    a.x = LEVELS[level].waves[2];
+    s.wave = LEVELS[level].waves.length - 1;
+    a.x = LEVELS[level].waves[s.wave].x;
     b.x = a.x - 20;
     const inputs = new Map();
     tick(s, inputs, 0.025);

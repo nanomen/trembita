@@ -1,5 +1,6 @@
 import route from "../data/route.json";
 import { H, W, FAR, NEAR, LEVELS, limit } from "./world.js";
+import { speakerPhase } from "./levels.js";
 export { route };
 const INK = "#17192d";
 const palettes = [
@@ -244,6 +245,206 @@ function tower(c, x, y) {
     R(c, x - 10 + j * 2, y - 49 - j * 6, 21 - j * 4, 1, "#5a5263");
   }
 }
+// The routes share the same map projection but change surfaces and silhouettes as you walk.
+function courtFence(c, x, y, w) {
+  R(c, x, y, w, 22, "#778a8760");
+  for (let j = 0; j < w - 10; j += 9) {
+    line(c, x + j, y + 1, x + j + 10, y + 20, "#9aaca177");
+    line(c, x + j, y + 20, x + j + 10, y + 1, "#9aaca177");
+  }
+  for (let j = 0; j < w; j += 38) R(c, x + j, y - 1, 2, 24, "#414e51");
+  R(c, x, y, w, 1, "#455c60");
+  R(c, x + w * 0.72, y - 13, 3, 26, "#585967");
+  R(c, x + w * 0.72 - 9, y - 16, 20, 11, "#d7c8ae");
+  R(c, x + w * 0.72 - 4, y - 8, 12, 2, "#ae583e");
+  line(c, x + w * 0.72 - 3, y - 6, x + w * 0.72, y - 2, "#e2d8c1");
+  line(c, x + w * 0.72 + 5, y - 6, x + w * 0.72 + 2, y - 2, "#e2d8c1");
+}
+function garageRow(c, x, y, count) {
+  const colors = ["#677e84", "#9d7b6c", "#89908b", "#777b86"];
+  for (let j = 0; j < count; j++) {
+    const xx = x + j * 42,
+      body = colors[j % colors.length];
+    R(c, xx, y - 23, 43, 24, "#564f55");
+    R(c, xx + 2, y - 22, 38, 21, body);
+    R(c, xx - 2, y - 25, 45, 3, "#c7b9a6");
+    R(c, xx + 21, y - 22, 1, 21, "#575861");
+    for (let k = 5; k < 38; k += 4) R(c, xx + k, y - 20, 1, 17, "#45485238");
+    R(c, xx + 18, y - 12, 2, 2, "#d2c7ac");
+  }
+}
+function canopy(c, x, y) {
+  R(c, x, y - 32, 3, 33, "#485362");
+  R(c, x + 62, y - 32, 3, 33, "#485362");
+  poly(
+    c,
+    [x - 6, y - 32, x + 12, y - 42, x + 54, y - 42, x + 70, y - 32],
+    "#697f7b",
+  );
+  R(c, x - 6, y - 32, 77, 3, "#d6bda0");
+  bench(c, x + 20, y);
+}
+function truss(c, x, y, w, h) {
+  const top = y - h;
+  for (const xx of [x, x + w - 7]) {
+    R(c, xx, top, 2, h, "#454955");
+    R(c, xx + 6, top, 2, h, "#737780");
+    for (let j = 0; j < h - 6; j += 9)
+      line(c, xx + 1, top + j, xx + 6, top + j + 8, "#838084");
+  }
+  R(c, x, top, w, 2, "#a39a98");
+  R(c, x, top + 7, w, 2, "#555765");
+  for (let k = 1; k < w - 7; k += 13) {
+    line(c, x + k, top + 7, x + k + 6, top + 1, "#8a878c");
+    line(c, x + k + 6, top + 1, x + k + 12, top + 7, "#777882");
+  }
+  for (let k = 16; k < w - 10; k += 32) {
+    R(c, x + k, top + 9, 7, 4, "#2e3441");
+    R(c, x + k + 1, top + 13, 5, 2, k % 3 ? "#f3d8a2" : "#b6dae0");
+    poly(
+      c,
+      [x + k + 2, top + 15, x + k + 5, top + 15, x + k + 20, y, x + k - 12, y],
+      k % 3 ? "#ecd4a318" : "#a9d5dd1f",
+    );
+  }
+}
+function decorateRoute(c, level, full) {
+  const rnd = rand(1707 + level.length);
+  level.sections.forEach((part, i) => {
+    const x = part.x,
+      end = level.sections[i + 1]?.x ?? full,
+      span = end - x,
+      scene = part.scene;
+    c.save();
+    c.beginPath();
+    c.rect(x, 0, span, H);
+    c.clip();
+    if (scene === "parking" || scene === "garages") {
+      R(c, x, 218, span, 54, scene === "parking" ? "#78768099" : "#827b7688");
+      for (let j = x + 14; j < end; j += 88) {
+        line(c, j, 223, j - 8, 239, "#d3c7ac");
+        R(c, j - 8, 239, 29, 1, "#d3c7ac");
+      }
+      if (scene === "garages")
+        for (let j = x + 28; j < end; j += 330) garageRow(c, j, 207, 5);
+      else
+        for (let j = x + 75; j < end; j += 370) {
+          R(c, j, 181, 49, 2, "#cbbeb2");
+          R(c, j + 2, 183, 2, 22, "#595866");
+          R(c, j + 42, 183, 2, 22, "#595866");
+          bench(c, j + 8, 204);
+        }
+    }
+    if (scene === "court") {
+      R(c, x, 216, span, 56, "#a77966");
+      R(c, x, 219, span, 2, "#e3cdb0");
+      R(c, x, 268, span, 2, "#e3cdb0");
+      for (let j = x + 30; j < end; j += 274) {
+        courtFence(c, j, 180, 154);
+        R(c, j + 70, 219, 2, 49, "#e3cdb0");
+        c.strokeStyle = "#e3cdb0";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(j + 71, 244, 23, 12, 0, 0, Math.PI * 2);
+        c.stroke();
+        R(c, j + 170, 228, 38, 1, "#e3cdb0");
+        R(c, j + 170, 228, 1, 30, "#e3cdb0");
+        R(c, j + 170, 257, 38, 1, "#e3cdb0");
+      }
+    }
+    if (["shore", "boardwalk", "pier"].includes(scene)) {
+      if (scene === "shore") {
+        for (let j = x + 18; j < end; j += 83)
+          for (let k = 0; k < 11; k++) {
+            const xx = j + rnd() * 26,
+              yy = 201 + rnd() * 3;
+            line(c, xx, yy, xx - 3, yy - 8 - rnd() * 6, "#707d5c");
+            R(c, xx - 4, yy - 14, 2, 4, "#796649");
+          }
+      } else {
+        R(c, x, 207, span, 66, scene === "pier" ? "#907c69" : "#a18b77");
+        for (let j = x; j < end; j += 12) {
+          R(c, j, 207, 1, 66, "#665c5c");
+          R(c, j + 1, 208, 1, 64, "#c1a68a");
+          for (const yy of [211, 241, 268]) R(c, j + 4, yy, 1, 1, "#514e54");
+          R(c, j + 5, 223 + rnd() * 25, 1, 4 + rnd() * 15, "#78675f70");
+        }
+        for (let j = x + 15; j < end; j += 84) {
+          R(c, j, 190, 5, 16, "#5d595d");
+          R(c, j - 1, 189, 6, 2, "#c2ab8c");
+        }
+        for (let j = x + 60; j < end; j += 350)
+          if (scene === "pier") canopy(c, j, 203);
+          else pergola(c, j, 201);
+      }
+      for (let j = x + 60; j < end; j += 203) {
+        const yy = 186 + rnd() * 9;
+        R(c, j, yy, 18, 2, "#e0bfaa77");
+        R(c, j + 4, yy - 3, 8, 3, "#625e60");
+        R(c, j + 11, yy - 5, 3, 3, "#a29279");
+        R(c, j + 14, yy - 4, 2, 1, "#d3b896");
+      }
+    }
+    if (scene === "cycle") {
+      R(c, x, 213, span, 60, "#80685f");
+      R(c, x, 213, span, 2, "#d4c7ad");
+      R(c, x, 272, span, 2, "#d4c7ad");
+      for (let j = x; j < end; j += 39) R(c, j, 242, 19, 1, "#d4c7ad");
+      for (let j = x + 65; j < end; j += 260) {
+        for (const xx of [j, j + 14]) {
+          c.strokeStyle = "#dbcfba";
+          c.lineWidth = 1;
+          c.beginPath();
+          c.ellipse(xx, 256, 4, 3, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+        line(c, j, 256, j + 4, 249, "#dbcfba");
+        line(c, j + 4, 249, j + 9, 256, "#dbcfba");
+        line(c, j + 9, 256, j + 13, 248, "#dbcfba");
+      }
+    }
+    if (scene === "avenue") {
+      for (let j = x + 45; j < end; j += 208) {
+        canopy(c, j, 203);
+        R(c, j + 82, 207, 71, 5, "#676c62");
+        R(c, j + 84, 201, 67, 6, "#526348");
+        for (let k = 0; k < 21; k++)
+          R(
+            c,
+            j + 85 + rnd() * 62,
+            199 + rnd() * 7,
+            2,
+            2,
+            rnd() > 0.5 ? "#be927e" : "#cfb082",
+          );
+      }
+    }
+    if (scene === "stage") {
+      R(c, x, 211, span, 63, "#77717b");
+      for (let j = x; j < end; j += 54) {
+        R(c, j, 212, 1, 61, "#514e5a");
+        R(c, j + 1, 265, 46, 1, "#969199");
+      }
+      for (let j = x + 35; j < end; j += 364) {
+        truss(c, j, 203, 225, 70);
+        R(c, j + 34, 161, 152, 28, "#434351");
+        R(c, j + 36, 164, 148, 1, "#cbb5a0");
+        c.font = "bold 10px monospace";
+        c.fillStyle = "#e8d8b9";
+        c.fillText("МАРЬИНО  /  LIVE", j + 60, 179);
+        for (const xx of [j + 8, j + 199]) {
+          R(c, xx, 177, 18, 25, "#363642");
+          speaker(c, xx + 9, 193, 6, "#777785");
+          speaker(c, xx + 9, 183, 4, "#7b777c");
+        }
+        for (let k = 0; k < 9; k++)
+          R(c, j + 20 + k * 22, 201, 4, 2, k % 2 ? "#dcba8f" : "#adc9c7");
+      }
+    }
+    c.restore();
+  });
+}
+
 function makeBackdrop(i) {
   const p = palettes[i],
     canvas = document.createElement("canvas"),
@@ -266,12 +467,28 @@ function makeBackdrop(i) {
     R(c, x + ww * 0.2, y - 3, ww * 0.55, 4, "#e5ded580");
     R(c, x - 7, y + 4, ww * 0.73, 2, "#cbccc980");
   }
+  if (i === 2) {
+    for (let j = 0; j < full / 4; j++) {
+      const xx = r() * full,
+        yy = r() * 83;
+      if (r() > 0.53) R(c, xx, yy, 1, 1, "#ddd6c57a");
+    }
+  }
+  c.save();
+  if (i === 1) {
+    c.translate(0, 6);
+    c.scale(1, 0.73);
+  }
+  if (i === 2) {
+    c.translate(0, 3);
+    c.scale(1, 0.86);
+  }
   for (let j = 0; j < full; j += 32) {
     let h = 10 + r() * 25;
     R(c, j, 164 - h, 34, h, p.haze);
     R(c, j + 2, 163 - h, 22, 2, p.lit);
   }
-  for (let j = 220; j < full; j += 700) {
+  for (let j = 220; j < full && i !== 2; j += i === 1 ? 1800 : 950) {
     tower(c, j, 161);
     for (let a = 0; a < 3; a++)
       for (let k = 0; k < 140; k++) {
@@ -293,6 +510,7 @@ function makeBackdrop(i) {
       );
   for (let x = -10; x < full; x += 7 + r() * 10)
     tree(c, x, 179, 13 + r() * 15, Math.floor(r() * 1e8), p);
+  c.restore();
   if (i === 0)
     for (const f of buildings[i].filter((b) => b.landmark)) {
       const xx = f.landmark.position * world,
@@ -322,11 +540,37 @@ function makeBackdrop(i) {
       }
     }
   if (i > 0) {
-    R(c, 0, 181, full, 24, p.sea);
-    for (let j = 0; j < 4100; j++) {
-      let x = r() * full,
-        y = 182 + r() * 21;
-      R(c, x, y, 2 + r() * 19, 1, r() > 0.5 ? "#d79b9478" : "#333d6388");
+    const bank = i === 1 ? 136 : 156;
+    const water = c.createLinearGradient(0, bank, 0, 205);
+    water.addColorStop(0, i === 1 ? "#a7afac" : "#99939c");
+    water.addColorStop(0.35, i === 1 ? "#859b9f" : "#797987");
+    water.addColorStop(1, p.sea);
+    R(c, 0, bank, full, 205 - bank, water);
+    for (const f of buildings[i]) {
+      for (let depth = 0; depth < Math.min(33, f.floors * 2); depth += 2) {
+        const shift = Math.round(3 * Math.sin(f.x + depth * 0.6));
+        R(c, f.x + shift, bank + depth, f.w, 1, "#4b536429");
+        for (let wx = 4; wx < f.w; wx += 9)
+          R(c, f.x + wx + shift, bank + depth, 3, 1, "#e1d1ad42");
+      }
+    }
+    for (let j = 0; j < full; j += 3) {
+      const xx = r() * full,
+        yy = bank + 1 + r() * (203 - bank);
+      R(c, xx, yy, 2 + r() * 14, 1, r() > 0.5 ? "#ead2b57c" : "#45586c65");
+    }
+    if (i === 2) {
+      R(c, 0, 183, full, 19, "#626f60");
+      R(c, 0, 183, full, 2, "#85917c");
+      for (let j = 0; j < full; j += 3)
+        R(
+          c,
+          j,
+          186 + r() * 14,
+          2 + r() * 5,
+          1,
+          r() > 0.5 ? "#829079" : "#576857",
+        );
     }
   } else {
     R(c, 0, 181, full, 18, "#585360");
@@ -372,23 +616,6 @@ function makeBackdrop(i) {
     }
   }
   if (i === 0) {
-    for (const l of route.landmarks) {
-      const x = Math.round(l.position * world),
-        text =
-          l.id === "34321753"
-            ? "ШКОЛА 2087 · КОРПУС 4"
-            : l.id === "34321751"
-              ? "НОВОЧЕРКАССКИЙ Б-Р, 36"
-              : "МАРШАЛА ГОЛОВАНОВА, 13";
-      c.font = "bold 6px monospace";
-      const width = Math.ceil(c.measureText(text).width) + 6;
-      R(c, x - width / 2, 184, width, 11, "#e5d5ae");
-      R(c, x - width / 2 + 1, 185, width - 2, 9, "#354f60");
-      R(c, x - width / 2 + 4, 195, 2, 10, "#44434b");
-      R(c, x + width / 2 - 6, 195, 2, 10, "#44434b");
-      c.fillStyle = "#fff2cc";
-      c.fillText(text, Math.round(x - width / 2 + 3), 192);
-    }
     for (let x = 290; x < full; x += 560) {
       R(c, x, 178, 31, 22, "#40505b");
       R(c, x - 2, 176, 36, 3, "#322e3e");
@@ -407,6 +634,26 @@ function makeBackdrop(i) {
   }
   R(c, 0, 275, full, 2, "#bd9b91");
   R(c, 0, 278, full, 4, "#484655");
+  decorateRoute(c, LEVELS[i], full);
+  if (i === 0) {
+    for (const l of route.landmarks) {
+      const x = Math.round(l.position * world),
+        text =
+          l.id === "34321753"
+            ? "ШКОЛА 2087 · КОРПУС 4"
+            : l.id === "34321751"
+              ? "НОВОЧЕРКАССКИЙ Б-Р, 36"
+              : "МАРШАЛА ГОЛОВАНОВА, 13";
+      c.font = "bold 6px monospace";
+      const width = Math.ceil(c.measureText(text).width) + 6;
+      R(c, x - width / 2, 184, width, 11, "#e5d5ae");
+      R(c, x - width / 2 + 1, 185, width - 2, 9, "#354f60");
+      R(c, x - width / 2 + 4, 195, 2, 10, "#44434b");
+      R(c, x + width / 2 - 6, 195, 2, 10, "#44434b");
+      c.fillStyle = "#fff2cc";
+      c.fillText(text, Math.round(x - width / 2 + 3), 192);
+    }
+  }
   return canvas;
 }
 const cache = [];
@@ -638,6 +885,29 @@ function enemy(c, e, i) {
   R(c, -12 - stride, -4, 8, 4, INK);
   R(c, 5 + stride, -4, 9, 4, INK);
   const glow = e.wind > 0 ? "#fff1a0" : boss ? "#ff6850" : "#ed935f";
+  if (e.type === "vinyl") {
+    const gold = e.wind > 0 ? "#ffe294" : "#c0a6c8";
+    poly(c, [-13, -26, -9, -31, 8, -31, 13, -24, 10, -9, -10, -9], INK);
+    poly(c, [-10, -24, -6, -29, 7, -29, 10, -23, 7, -12, -7, -12], "#806788");
+    R(c, -7, -30, 14, 3, "#9ccac0");
+    R(c, 0, -26, 6, 2, gold);
+    R(c, -15, -21, 28, 6, INK);
+    R(c, -13, -20, 25, 2, "#b3aaa6");
+    const rx = e.wind > 0 ? 14 : 5,
+      ry = e.wind > 0 ? -31 : -19;
+    R(c, rx - 7, ry - 2, 15, 4, INK);
+    R(c, rx - 4, ry - 3, 9, 6, "#424454");
+    R(c, rx - 2, ry - 1, 5, 2, gold);
+    R(c, -7, -35, 13, 3, INK);
+    R(c, -9, -33, 4, 7, "#ad98b3");
+    R(c, 6, -33, 4, 7, "#ad98b3");
+    if (e.wind > 0) {
+      R(c, rx + 8, ry - 4, 6, 1, gold);
+      R(c, rx + 9, ry + 2, 4, 1, gold);
+    }
+    c.restore();
+    return;
+  }
   if (tape) {
     R(c, -15, -26, 30, 19, INK);
     R(c, -14, -24, 28, 15, boss ? "#984e68" : "#a47a76");
@@ -669,30 +939,180 @@ function enemy(c, e, i) {
   line(c, -12, -20, -16, -13, INK, 3);
   c.restore();
 }
-function barrier(c, x) {
-  for (let y = FAR - 5; y <= NEAR + 6; y += 10) {
-    R(c, x - 1, y, 14, 3, "#363543");
+function streetProp(c, o, time) {
+  const x = o.x,
+    w = o.width,
+    y = o.bottom,
+    h = o.bottom - o.top;
+  if (o.kind === "rail") {
+    for (let yy = o.top; yy <= y; yy += 10) {
+      R(c, x - 2, yy, 15, 2, "#48454b");
+    }
+    R(c, x + 1, o.top - 11, w - 2, h + 5, "#5c5151");
+    R(c, x + 2, o.top - 14, w - 2, h + 5, "#d59c57");
+    for (let yy = o.top - 11; yy < y - 10; yy += 9)
+      R(c, x + 2, yy, w - 2, 3, "#675051");
+    return;
   }
-  poly(
-    c,
-    [x - 3, FAR - 14, x + 9, FAR - 14, x + 16, NEAR - 9, x + 3, NEAR - 9],
-    "#433c45",
-  );
-  poly(
-    c,
-    [x - 2, FAR - 14, x + 8, FAR - 14, x + 15, NEAR - 13, x + 3, NEAR - 13],
-    "#e5a253",
-  );
-  for (let j = 0; j < 5; j++) {
-    let y = FAR - 10 + j * 9,
-      k = j * 1.3;
+  if (o.kind === "car") {
+    const color = x % 2 ? "#637987" : "#947668";
     poly(
       c,
-      [x + k, y, x + 8 + k, y, x + 9 + k, y + 3, x + k, y + 3],
-      "#533f47",
+      [
+        x - 2,
+        y - 11,
+        x + 3,
+        y - 16,
+        x + 16,
+        y - 18,
+        x + 25,
+        y - 28,
+        x + w - 21,
+        y - 28,
+        x + w - 10,
+        y - 18,
+        x + w - 2,
+        y - 16,
+        x + w + 1,
+        y - 8,
+        x + w - 3,
+        y - 5,
+        x,
+        y - 5,
+      ],
+      INK,
     );
+    poly(
+      c,
+      [
+        x + 2,
+        y - 12,
+        x + 5,
+        y - 15,
+        x + 18,
+        y - 16,
+        x + 27,
+        y - 26,
+        x + w - 22,
+        y - 26,
+        x + w - 12,
+        y - 16,
+        x + w - 4,
+        y - 14,
+        x + w - 2,
+        y - 8,
+        x + 2,
+        y - 7,
+      ],
+      color,
+    );
+    poly(
+      c,
+      [x + 21, y - 17, x + 28, y - 24, x + 40, y - 24, x + 40, y - 17],
+      "#b4c4c5",
+    );
+    poly(
+      c,
+      [x + 43, y - 24, x + w - 23, y - 24, x + w - 15, y - 17, x + 43, y - 17],
+      "#a4b6bc",
+    );
+    R(c, x + 3, y - 12, w - 6, 1, "#c5b6a5");
+    R(c, x + 1, y - 11, 4, 2, "#d3a397");
+    R(c, x + w - 6, y - 13, 5, 3, "#f0dfb9");
+    for (const wheel of [x + 14, x + w - 14]) {
+      R(c, wheel - 4, y - 8, 9, 7, INK);
+      R(c, wheel - 2, y - 6, 5, 4, "#9f9a98");
+    }
+    return;
+  }
+  if (o.kind === "case") {
+    R(c, x, o.top - 9, w, h + 9, INK);
+    R(c, x + 2, o.top - 7, w - 4, h + 3, "#596670");
+    R(c, x + 2, y - 15, w - 4, 11, "#43545e");
+    for (const xx of [x + 3, x + w - 7]) {
+      R(c, xx, o.top - 6, 2, h + 2, "#b1b1a4");
+      R(c, xx, y - 2, 4, 3, INK);
+    }
+    R(c, x + w / 2 - 3, y - 11, 7, 2, "#c8baa6");
+    return;
+  }
+  if (o.kind === "gap") {
+    R(c, x, o.top, w, h, "#484e61");
+    R(c, x, o.top, w, 4, "#4e4448");
+    for (let j = 1; j < h - 3; j += 7) {
+      const xx = x + 3 + ((j * 7 + Math.floor(time * 5)) % Math.max(1, w - 12));
+      R(c, xx, o.top + j + 2, 7, 1, "#8997a4");
+    }
+    for (const xx of [x - 2, x + w - 1]) {
+      R(c, xx, o.top, 3, h, "#c4a383");
+      for (let k = 2; k < h; k += 11) R(c, xx - 2, o.top + k, 6, 2, "#a08a75");
+    }
+    return;
+  }
+  const phase = speakerPhase(o, time),
+    active = phase === "burst",
+    warm = phase === "warning";
+  const col = active ? "#ffd39e" : warm ? "#dba46c" : "#94959b";
+  R(c, x, o.top, w, h, active ? "#ecb87388" : warm ? "#d4a37650" : "#7e81864d");
+  for (let j = x; j < x + w; j += 9) {
+    R(c, j, o.top, 5, 2, col);
+    R(c, j, y, 5, 2, col);
+  }
+  for (const xx of [x, x + w - 12]) {
+    R(c, xx, o.top - 15, 12, 16, INK);
+    speaker(c, xx + 6, o.top - 7, 5, col);
+  }
+  if (active)
+    for (let k = 0; k < 4; k++)
+      for (let j = 2; j < w - 2; j += 3)
+        R(
+          c,
+          x + j,
+          o.top + 5 + (k * (h - 6)) / 4 + Math.sin(j * 0.27 + time * 20) * 3,
+          3,
+          2,
+          "#ffdb9e",
+        );
+  if (warm) {
+    c.font = "bold 9px monospace";
+    c.fillStyle = col;
+    c.fillText("!", x + w / 2 - 2, o.top - 4);
   }
 }
+function chargeBox(c, b, time) {
+  const x = b.x,
+    y = b.y - 1,
+    bob = Math.round(Math.sin(time * 4 + x) * 1.5);
+  R(c, x - 12, y + 1, 25, 3, "#322f4055");
+  R(c, x - 11, y - 16 + bob, 23, 16, INK);
+  R(c, x - 10, y - 15 + bob, 21, 3, "#e4c89b");
+  R(c, x - 9, y - 11 + bob, 19, 10, "#527373");
+  R(c, x - 3, y - 19 + bob, 8, 2, INK);
+  R(c, x - 4, y - 17 + bob, 2, 3, INK);
+  R(c, x + 4, y - 17 + bob, 2, 3, INK);
+  for (const xx of [x - 9, x + 8]) R(c, xx, y - 12 + bob, 2, 10, "#b7cac0");
+  poly(
+    c,
+    [
+      x + 1,
+      y - 13 + bob,
+      x - 4,
+      y - 7 + bob,
+      x,
+      y - 7 + bob,
+      x - 2,
+      y - 2 + bob,
+      x + 5,
+      y - 9 + bob,
+      x + 1,
+      y - 9 + bob,
+    ],
+    "#ffe7a3",
+  );
+  R(c, x + 12, y - 15 - bob, 5, 1, "#fff1bd");
+  R(c, x + 14, y - 17 - bob, 1, 5, "#fff1bd");
+}
+
 function comboAmp(c, a) {
   const x = a.x,
     y = a.y;
@@ -716,6 +1136,17 @@ function arcs(c, x, y, dir, color, scale) {
     }
 }
 function effect(c, f) {
+  if (f.type === "charge-box") {
+    c.font = "bold 9px monospace";
+    c.textAlign = "center";
+    const y = Math.round(f.y - (0.95 - f.t) * 18);
+    c.fillStyle = INK;
+    c.fillText("+" + f.amount + " ⚡", f.x + 1, y + 1);
+    c.fillStyle = "#ffecaf";
+    c.fillText("+" + f.amount + " ⚡", f.x, y);
+    c.textAlign = "left";
+    return;
+  }
   const frac = 1 - f.t / 0.28,
     x = f.x,
     y = f.y;
@@ -781,8 +1212,12 @@ export function renderGame(canvas, s, camera) {
   c.drawImage(cache[s.level], cam, 0, W, H, 0, 0, W, H);
   c.save();
   c.translate(-cam, 0);
-  for (const x of LEVELS[s.level].barriers)
-    if (x > cam - 18 && x < cam + W) barrier(c, x);
+  const visible = (o) =>
+    o.x + (o.width || 18) >= cam - 16 && o.x <= cam + W + 16;
+  for (const o of LEVELS[s.level].terrain)
+    if (visible(o)) streetProp(c, o, s.time);
+  for (const b of s.boxes) if (visible(b)) chargeBox(c, b, s.time);
+
   if (s.amp) {
     for (const p of s.players.filter((p) => p.plugged)) {
       const mid = (p.x + s.amp.x) / 2;
@@ -825,6 +1260,13 @@ export function renderGame(canvas, s, camera) {
   for (const item of [...s.players, ...s.enemies].sort((a, b) => a.y - b.y)) {
     if (item.hero) musician(c, item, s.time);
     else enemy(c, item, s.level);
+  }
+  for (const d of s.discs) {
+    R(c, d.x - 7, d.y, 13, 2, "#35344355");
+    R(c, d.x - 9, d.y - 18, 18, 4, INK);
+    R(c, d.x - 7, d.y - 19, 14, 2, "#c1a3ce");
+    R(c, d.x - 3, d.y - 17, 6, 2, "#f5d49e");
+    R(c, d.x - d.dir * 12, d.y - 17, 4, 1, "#e0c3db");
   }
   for (const w of s.pulses) {
     for (let z = 0; z < 8; z++)
