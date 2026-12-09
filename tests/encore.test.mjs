@@ -62,33 +62,32 @@ test("Катер привозит видимого пассажира, тот ц
   play(s, 200);
   assert.ok(!s.boats.length && e.x > to + 10);
 });
-test("Рыбы повторно выпрыгивают у берега и выплёвывают воду в зафиксированную точку", () => {
+test("У берега рыбы появляются только при подходе к засаде и плюют один раз", () => {
   const s = newGame(1),
     p = addPlayer(s, "p", "ch");
   p.x = 190;
   p.inv = 30;
-  const jumps = new Set(),
-    shots = new Set();
-  for (let i = 0; i < 450; i++) {
-    play(s, 1);
-    for (const f of s.fx) if (f.type === "spit") jumps.add(f.id);
-    for (const w of s.waterShots) shots.add(w.id);
-  }
-  assert.ok(
-    s.enemies.filter((e) => e.extraFish).length >= 2 &&
-      shots.size >= 6 &&
-      jumps.size >= 6,
-  );
-  const w =
-    s.waterShots[0] ??
-    (() => {
-      while (!s.waterShots.length) play(s, 1);
-      return s.waterShots[0];
-    })();
+  play(s, 200);
+  assert.equal(s.enemies.length, 0);
+  s.wave = LEVELS[1].waves.findIndex((w) => w.foes.includes("fish"));
+  p.x = LEVELS[1].waves[s.wave].x;
+  for (let i = 0; i < 80 && !s.waterShots.length; i++) play(s, 1);
+  const w = s.waterShots[0];
+  assert.ok(w);
   const xy = [w.toX, w.toY];
   p.y = 222;
   play(s, 2);
   assert.deepEqual([w.toX, w.toY], xy);
+  const shots = new Set([w.id]);
+  for (let i = 0; i < 400; i++) {
+    play(s, 1);
+    for (const shot of s.waterShots) shots.add(shot.id);
+    if (i > 120) assert.equal(s.enemies.length, 0);
+  }
+  assert.equal(shots.size, 1);
+});
+
+test("Водяной плевок можно перепрыгнуть или обойти", () => {
   const base = newGame(0),
     q = addPlayer(base, "q", "l");
   base.waterShots.push({

@@ -1194,7 +1194,7 @@ function fishSprite(c, e) {
   if (e.fishTime < -0.65) return;
   c.save();
   c.translate(Math.round(e.x), Math.round(e.y - e.z));
-  if (e.fishTime < 0 && !e.hopping) {
+  if (e.fishTime < 0) {
     for (let i = 0; i < 2; i++) {
       const r = 3 + ((0.65 + e.fishTime + i * 0.28) % 0.58) * 27;
       c.strokeStyle = i ? "#dce9cf" : "#a6c1ba";
@@ -1868,7 +1868,7 @@ export function renderGame(canvas, s, camera, concertTime = 0) {
       1.12,
     );
   for (const actor of [...s.players, ...s.enemies]) {
-    if (actor.boatId || (actor.fishTime < 0 && !actor.hopping)) continue;
+    if (actor.boatId || actor.fishTime < 0) continue;
     if ((actor.boss && actor.landing) || actor.entrance?.boat) {
       const a = actor.landing ?? actor.entrance;
       const x = a.landX ?? a.x,

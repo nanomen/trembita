@@ -69,7 +69,6 @@ export const LEVELS = [
     boss: "Плёночник",
     asset: "ponds",
     length: 4650,
-    shore: [150, 4300],
     health: [box(1120, 245), box(2485, 246), box(4210, 250)],
     sections: [
       { x: 0, name: "Аллея у воды", scene: "shore" },

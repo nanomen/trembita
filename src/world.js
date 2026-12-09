@@ -71,8 +71,6 @@ export function newGame(level = 0) {
     dogs: walkingDogs(level, LEVELS[level].length, scenerySeed),
     boats: [],
     waterShots: [],
-    nextFish: 1.2,
-    fishSide: 1,
     players: [],
     enemies: [],
     pulses: [],
@@ -146,7 +144,12 @@ function spawnWave(s) {
       if (type === "fish") {
         const second = i > 0 && encounter.foes[i - 1] === "fish";
         const x = encounter.x + (second ? -22 : 72);
-        spawnFish(s, x, second ? 1.45 : 0.55);
+        foe(s, type, x, 174, {
+          waterX: x,
+          waterY: 174,
+          fishTime: second ? -1.45 : -0.55,
+          z: 0,
+        });
         return;
       }
       if (encounter.boat) {
@@ -205,7 +208,7 @@ function damage(s, p, e, amount, force, gain) {
 }
 function canHit(e) {
   if (e.boatId) return false;
-  if (e.type === "fish") return e.fishTime >= 0 || e.hopping;
+  if (e.type === "fish") return e.fishTime >= 0;
   if (e.type === "moth") return e.flight === "ground";
   return true;
 }
@@ -529,31 +532,6 @@ function discsTick(s, dt) {
   }
   s.discs = s.discs.filter((d) => d.t > 0);
 }
-function spawnFish(s, x, delay, extra = {}) {
-  foe(s, "fish", x, 174, {
-    waterX: x,
-    waterY: 174,
-    fishTime: -delay,
-    z: 0,
-    ...extra,
-  });
-}
-function shorelineTick(s, front, dt) {
-  const shore = LEVELS[s.level].shore;
-  if (!shore || s.locked || front < shore[0] || front > shore[1]) return;
-  s.nextFish -= dt;
-  if (s.nextFish > 0) return;
-  // Extra jumps keep quiet stretches active, including when the player stops.
-  const nearby = s.enemies.filter(
-    (e) => e.type === "fish" && Math.abs(e.x - front) < 190,
-  );
-  if (nearby.length >= 2 || s.enemies.filter((e) => e.extraFish).length >= 3)
-    return;
-  const x = limit(front + s.fishSide * 100, shore[0], shore[1]);
-  spawnFish(s, x, 0.52, { extraFish: true });
-  s.fishSide *= -1;
-  s.nextFish = 1.65;
-}
 function boatsTick(s, dt) {
   for (const b of s.boats) {
     b.age += dt;
@@ -613,17 +591,18 @@ function fishTick(s, e, target, dt) {
     e.aimX = target.x;
     e.aimY = target.y;
     const lead = target.moving ? target.facing * 44 : 0;
-    const standOff =
-      e.extraFish && !e.hopping ? Math.sign(e.waterX - target.x) * 48 : 0;
-    e.landX = limit(target.x + lead + standOff, e.waterX - 155, e.waterX + 155);
+    e.landX = limit(target.x + lead, e.waterX - 155, e.waterX + 155);
     e.landY = target.y;
     e.face = target.x < e.waterX ? -1 : 1;
-    e.bit = false;
-    spark(s, e.waterX, e.waterY, e.hopping ? "dust" : "splash");
+    spark(s, e.waterX, e.waterY, "splash");
   }
-  const t = e.fishTime,
-    shore = LEVELS[s.level].shore;
-  const diving = t > 1.35 && !e.hopping;
+  const t = e.fishTime;
+  if (t >= 1.95) {
+    spark(s, e.waterX, e.waterY, "splash");
+    e.hp = 0;
+    return;
+  }
+  const diving = t > 1.35;
   const travel = diving
     ? Math.max(0, 1 - (t - 1.35) / 0.6)
     : Math.min(1, t / 0.74);
@@ -632,7 +611,7 @@ function fishTick(s, e, target, dt) {
   e.z =
     travel === 1
       ? 3 * Math.abs(Math.sin((t - 0.74) * 14))
-      : 4 * travel * (1 - travel) * (e.hopping ? 32 : 45);
+      : 4 * travel * (1 - travel) * 45;
   if (previous < 0.38 && t >= 0.38 && Math.abs(e.aimX - e.x) < 195) {
     const x = e.x + e.face * 13,
       y = e.y,
@@ -650,28 +629,6 @@ function fishTick(s, e, target, dt) {
       t: 0,
     });
     spark(s, x, y - z, "spit", e.face);
-  }
-  if (
-    !e.hopping &&
-    travel === 1 &&
-    (target.x < shore[0] || target.x > shore[1])
-  )
-    e.hopping = true;
-  if ((e.hopping && t >= 1) || (!e.hopping && t >= 1.95)) {
-    if (!e.hopping) {
-      spark(s, e.x, e.y, "splash");
-      // Resurface nearer the escaping guitarist after swimming below the bank.
-      e.x = limit(
-        e.x + limit(target.x + e.face * 65 - e.x, -280, 280),
-        shore[0],
-        shore[1],
-      );
-    }
-    e.waterX = e.x;
-    e.waterY = e.y;
-    e.z = 0;
-    e.fishTime = e.hopping ? -0.12 : -0.55;
-    return;
   }
   if (diving) e.face = e.waterX < e.landX ? -1 : 1;
   if (e.bit || diving || travel < 0.72) return;
@@ -834,7 +791,6 @@ export function tick(s, inputs, dt) {
     front >= level.waves[s.wave].x
   )
     spawnWave(s);
-  shorelineTick(s, front, dt);
   boatsTick(s, dt);
   dogsTick(s, dt, wound, spark);
   notesTick(s, dt);
